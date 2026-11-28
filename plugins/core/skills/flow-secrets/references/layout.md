@@ -10,10 +10,13 @@ made before this layout keeps its names where changing them would break a config
 - A value several repos use (a store account, a signing certificate's password) lives once, in a shared project of
   the organization. Each repo's pipeline reads it from there; it is never copied into each repo's project, where
   the copies drift.
-- The organization's project mirrors its CI's organization-level secrets (GitHub organization secrets): `prod` only,
-  a folder per consumer as below (`/release` for the store accounts and signing repo every app's pipeline uses). A
-  repo's project holds what is that repo's alone. Before adding a key, check where the CI already keeps it: an
-  organization secret goes to the organization's project.
+- The organization's project is the source of its CI's organization-level secrets (GitHub organization secrets):
+  `prod` only. Each folder tree is one Secret Sync and one audience: what every repository reads under `/org`
+  (`/org/mobile/*` for the store accounts and signing repo, `/org/ci`, `/org/release`), synced with its subfolders;
+  a narrower audience in a folder of its own (`/factory`); GitHub variables, which no sync carries, in
+  `/github-variables`, sent by the repo's push script. A repo's project holds what is that repo's alone, synced to
+  its repository secrets. Before adding a key, check where the CI already keeps it: an organization secret goes to
+  the organization's project.
 
 ## Environments
 
@@ -56,7 +59,8 @@ pipeline's or a tool's identity is granted one folder, never the project.
 - A platform that holds its own copy (hosting, serverless functions, CI, a key vault) gets it from Infisical through
   a Secret Sync or the repo's push script. Infisical is the source: a value typed only on the platform is a value
   that is lost.
-- Folders and environments carry no value: an agent may create them, by this layout. Values are typed by the owner
+- Folders and environments carry no value: an agent may create them, by this layout. Before moving or deleting one,
+  list the syncs that read it: an empty folder can still be a sync's source. Values are typed by the owner
   on Infisical's page (`SKILL.md` › Never).
 - When the owner asks for the keys to be laid out before their values, each gets the value `CHANGE_ME` (the CLI
   refuses an empty one). No Secret Sync is created while a folder still holds one: it would push it to the platform.
