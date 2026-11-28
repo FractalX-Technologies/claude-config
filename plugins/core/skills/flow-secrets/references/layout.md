@@ -11,9 +11,9 @@ made before this layout keeps its names where changing them would break a config
   the organization. Each repo's pipeline reads it from there; it is never copied into each repo's project, where
   the copies drift.
 - The organization's project is the source of its CI's organization-level secrets (GitHub organization secrets):
-  `prod` only. Each folder tree is one Secret Sync and one audience: what every repository reads under `/org`
-  (`/org/mobile/*` for the store accounts and signing repo, `/org/ci`, `/org/release`), synced with its subfolders;
-  a narrower audience in a folder of its own (`/factory`); GitHub variables, which no sync carries, in
+  `prod` only. Each folder is one Secret Sync and one audience: what every repository reads in `/org` (the store
+  accounts, the signing repo, the CI and tagging Apps' keys); a narrower audience in a folder of its own (`/factory`).
+  No subfolders inside an audience: a folder scopes access, and nothing but the sync reads these; GitHub variables, which no sync carries, in
   `/github-variables`, sent by the repo's push script. A repo's project holds what is that repo's alone, synced to
   its repository secrets. Before adding a key, check where the CI already keeps it: an organization secret goes to
   the organization's project.
