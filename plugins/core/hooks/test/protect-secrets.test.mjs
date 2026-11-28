@@ -104,6 +104,9 @@ test('denies the Infisical commands that print values', () => {
     'cd app && infisical secrets get API_KEY --plain',
     'APP_SECRETS=dev infisical run --env dev -- env',
     'infisical secrets-manager run --env prod --path /backend -- printenv',
+    // Cutting `env` to names still prints every line of a multi-line value, such as a private key.
+    "infisical secrets-manager run --silent --env prod --path /org -- sh -c 'env | cut -d= -f1 | sort' < /dev/null",
+    'infisical run --env dev -- bash -c "printenv | sort"',
     'echo start; infisical secrets-manager secrets --env dev | head -3',
   ]) {
     const { status, stderr } = bash(command);
@@ -118,6 +121,7 @@ test('allows running under Infisical, names through jq, and text that only menti
     'infisical secrets-manager run --silent --env dev --path /backend -- true < /dev/null',
     'infisical secrets-manager run --env dev -- npm run start:dev',
     'infisical run --env dev -- sh -c "export PORT=4311; npm start"',
+    'infisical run --env dev -- npm run env:check',
     "infisical secrets-manager secrets get --env dev --path /backend -o json --silent | jq -r '.[].secretKey'",
     'infisical secrets-manager folders get --env dev',
     "git grep -n 'infisical export' -- docs",

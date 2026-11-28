@@ -156,7 +156,8 @@ case "$tool" in
       if printf '%s' "$statement" | grep -Eq "${infisical}export([[:space:]]|\$)"; then
         deny_command "infisical export"
       fi
-      if printf '%s' "$statement" | grep -Eq "${infisical}run[[:space:]].*[[:space:]]--[[:space:]]+(env|printenv)([[:space:]]|\$)"; then
+      # Anywhere in the command it runs (`sh -c 'env | cut -d= -f1'` too): a multi-line value prints whole.
+      if printf '%s' "$statement" | grep -Eq "${infisical}run[[:space:]].*[[:space:]]--[[:space:]](.*[^A-Za-z0-9_.:/-])?(env|printenv)([[:space:]'\"|;)]|\$)"; then
         deny_command "infisical run -- env"
       fi
       # `secrets` alone or `secrets get` lists values; set, delete and folders don't. jq is what narrows it to names.
