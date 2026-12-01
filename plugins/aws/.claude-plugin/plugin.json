@@ -1,0 +1,7 @@
+{
+  "name": "aws",
+  "description": "Building and operating on AWS: the skills of the Agent Toolkit for AWS, adopted.",
+  "dependencies": [
+    "core"
+  ]
+}

@@ -313,3 +313,27 @@ Updates of adopted skills, checked when asked:
 - Review: my own.
 - Open, for a later session: record `source`, `source-path` and `source-commit` for `code-nestjs`, `code-swiftui`
   and `motion-design`, once the owner gives their repositories, until `check.sh` lists none as `unknown`.
+
+The Agent Toolkit for AWS's default skills adopted as a new stack, `aws`, from `aws/agent-toolkit-for-aws` at
+`ac2723c`:
+- 27 skill folders whole (738 files, 9 MB: references, 127 Python scripts, templates), with the source's `LICENSE`
+  and `NOTICE` in `plugins/aws/`. 26 come from `skills/core-skills/`, `ocr-document-processing-skill` from
+  `skills/specialized-skills/`. The source's `aws-app-monetization` and `aws-emulator` stay out: the toolkit's
+  wizard does not install them by default.
+- Taken from the repository, not from the copies `aws configure agent-toolkit` installs: the catalog differs in line
+  wrapping, and in version for three (`aws-containers` 7 against 2 here, `aws-networking` 2 against 1,
+  `aws-security` 1 against 2 here). `check.sh` lists the 27 as `current`.
+- Changed from the source: the frontmatter (license, author, source); a Project overrides section in each
+  `SKILL.md` (installs, changing an account, infrastructure as code, credentials; the source upload in
+  `launch-with-aws`); 7 lines the content test refuses, in 6 files that say so (two accented letters, the Postgres
+  large object extension and a score placeholder, two chain constants and a CodeDeploy configuration name).
+- Read before adopting: no hook, no command run on load; `allowed-tools: Read` in `aws-containers` approves no
+  install. Scripts call AWS, and `launch-with-aws` also GitHub's zipball API. The scripts were searched (installs,
+  hosts, network libraries, deletes), not read line by line.
+- Suite: one new test, seen red on two copies (no `NOTICE`, an empty `LICENSE`). The content test was seen red on
+  the raw copy (7 lines).
+- The manifest and the marketplace entry were written by the owner (`protect-config` refuses them to a session
+  that cannot prompt); the three plugin tests were seen red without them. Suite: 161/162, the one red below.
+- Open, older than this change: the content test is red on `main` since `9a77755`, on a path in `flow-video` that
+  names the host organisation.
+- Review: my own.

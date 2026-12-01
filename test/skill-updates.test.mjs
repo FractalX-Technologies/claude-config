@@ -68,12 +68,26 @@ test('check.sh reports a source it could not ask as an error, checks the others,
   assert.deepEqual(rows(r.stdout).map(([name, state]) => [name, state]), [['gone', 'error'], ['the-same', 'current']]);
 });
 
+// Every SKILL.md of the kit, as [plugin, file].
+const skillFiles = () => readdirSync(path.join(KIT, 'plugins')).flatMap((plugin) => {
+  const dir = path.join(KIT, 'plugins', plugin, 'skills');
+  return statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(dir).map((s) => [plugin, path.join(dir, s, 'SKILL.md')]) : [];
+}).filter(([, file]) => statSync(file, { throwIfNoEntry: false }));
+
+// The Apache license lets a copy travel only with its text and the author's notice: one of each per plugin, since
+// each skill is linked alone and a file inside its folder would be merged over at the next update.
+test('a plugin with a skill under the Apache license keeps the license text and the notice beside its skills', () => {
+  const plugins = new Set(skillFiles().filter(([, file]) => field(file, 'license') === 'Apache-2.0').map(([plugin]) => plugin));
+  for (const plugin of plugins) {
+    for (const name of ['LICENSE', 'NOTICE']) {
+      assert.ok(statSync(path.join(KIT, 'plugins', plugin, name), { throwIfNoEntry: false })?.size > 0, `plugins/${plugin}/${name} is missing`);
+    }
+  }
+});
+
 // A source with no path or no full commit can't be compared: check.sh would ask GitHub a question with a hole in it.
 test('every skill that records a source records its path and a full commit, and one does', () => {
-  const files = readdirSync(path.join(KIT, 'plugins')).flatMap((plugin) => {
-    const dir = path.join(KIT, 'plugins', plugin, 'skills');
-    return statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(dir).map((s) => path.join(dir, s, 'SKILL.md')) : [];
-  }).filter((file) => statSync(file, { throwIfNoEntry: false }));
+  const files = skillFiles().map(([, file]) => file);
   const withSource = files.filter((file) => field(file, 'source'));
   assert.ok(withSource.length > 0, 'no skill records a source');
   for (const file of withSource) {

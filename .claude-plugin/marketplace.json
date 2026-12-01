@@ -31,6 +31,10 @@
     {
       "name": "infra",
       "source": "./plugins/infra"
+    },
+    {
+      "name": "aws",
+      "source": "./plugins/aws"
     }
   ]
 }
