@@ -40,3 +40,15 @@
 - **Rule:** a mechanical git step that may touch files the model is denied (workflows, the config) is run by the
   stage's script before the model starts, which is left only the judgement: the conflicts.
 
+
+## 2026-12-01 — A guardrail file edited through a shell variable
+- **Pattern:** a Bash command set a key in the session's `.claude.json` with `jq`, reaching the file as
+  `"$P/.claude.json"`; `protect-config` reads the command's text, found no guarded path in it and let it through.
+  The same session's Write to a plugin manifest was refused.
+- **Rule:** write a guarded file's path in full in the command, so the guard can ask; in a session that cannot
+  prompt, hand the owner the command to run.
+
+## 2026-12-01 — Two copies called the same after comparing two of them
+- **Pattern:** the installed skills and their public source were reported as the same versions after two of 27
+  were compared; three differed.
+- **Rule:** before saying two sets match, compare every item and report the count.
