@@ -27,9 +27,10 @@ Motion choices (timing, easing, what moves and why) come from the `motion-design
    1920), how long, the line it says, the brand's colours and logo. Read the product's own content notes when it has
    them. Done when each of the five has an answer.
 2. **Ask which music**, every time, and never choose it yourself. Offer the tracks of the product's media in HQ
-   (`show_music` opens a page to listen to them; a post with the video then names the track in `musicChoice`) and the
-   owner's library in `~/FractalX/media/music` (its README lists each track's style, tempo and drop), or none. Done
-   when the user named one track, or none, and you know the second its drop lands on.
+   (`show_music` opens a page to listen to them; a post with the video then names the track in `musicChoice`), the
+   owner's library in the music folder `~/.claude/personal.md` names (its README lists each track's style, tempo and
+   drop; where it names none, there is no library to offer), or none. Done when the user named one track, or none,
+   and you know the second its drop lands on.
 3. **Pick the shots.** Watch every candidate as a contact sheet (`ffmpeg -vf "fps=2,scale=320:-1,tile=8x1"`) and note,
    per shot, the file, the seconds to keep and where the action sits. Five or six shots of about 2 seconds make 15
    seconds. Done when every shot has in, out and a crop.

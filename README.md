@@ -319,3 +319,5 @@ stay.
   run on `python3`; its PNG preview and export also need Playwright for Python, which nothing here installs. A
   brand's colors and fonts are saved in `~/.diagram-design/profiles/`, never in the skill's folder. Every diagram
   is saved as `<docs>/<area>/<name>.html`, in the docs folder your `personal.md` names (`~/docs` when it names none).
+- `flow-video` (in `local`) offers, besides a product's own tracks, the ones in the music folder your `personal.md`
+  names, described by a README there. Where it names none, it has no library to offer.

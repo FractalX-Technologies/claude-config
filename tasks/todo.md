@@ -334,6 +334,6 @@ The Agent Toolkit for AWS's default skills adopted as a new stack, `aws`, from `
   the raw copy (7 lines).
 - The manifest and the marketplace entry were written by the owner (`protect-config` refuses them to a session
   that cannot prompt); the three plugin tests were seen red without them. Suite: 161/162, the one red below.
-- Open, older than this change: the content test is red on `main` since `9a77755`, on a path in `flow-video` that
-  names the host organisation.
+- Closed after it: the content test was red on `main` since `9a77755`, on a path in `flow-video` that named the
+  host organisation. The skill now asks `personal.md` for the music folder. Suite: 162/162.
 - Review: my own.
