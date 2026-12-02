@@ -27,5 +27,9 @@ reached from two places has two links.
 - Layout chrome (header, footer) isn't a screen; a menu that opens its own page is a link from every screen that
   shows it, so draw it once from the screen the walk starts on and say so in its description.
 
-**Done when** the list has an id, title, route, kind and zone for every screen, and each link names the code that
-makes it.
+- Each screen's `sources`: per platform, the file that draws it (the screen, sheet or step view; a hub, its navigation
+  host), relative to the app's repository. Several screens can share one file (a step drawn by one question view);
+  list a second file only when the screen is split across it. The viewer shows them so the user can name a screen.
+
+**Done when** the list has an id, title, route, kind, zone and `sources` for every screen, and each link names the
+code that makes it.

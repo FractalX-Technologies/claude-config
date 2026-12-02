@@ -28,8 +28,8 @@ it running. **Done when** the page is open in front of the user and your reply n
    the app's stack: routes, sheets, gates, onboarding steps, and the root a cold start lands on. Each link is a real
    navigation call, labelled with why that branch is taken ("Signed in", "Log in") when there is more than one way
    out. Done when every route and sheet in the code is a screen of the map or named in the handoff as left out.
-3. **Write `map.json`** in `docs/screen-map/` with zones (a colour each), screens, links in the order the app shows
-   them, and a few flows worth walking (first launch, the main purchase, settings). Done when `validate` passes
+3. **Write `map.json`** in `docs/screen-map/` with zones (a colour each), screens (with their `sources`), links in
+   the order the app shows them, and a few flows worth walking (first launch, the main purchase, settings). Done when `validate` passes
    without `--require-shots`.
 4. **Capture**: write `docs/screen-map/capture.json` the way [`references/capture.md`](references/capture.md) says,
    then from the viewer's folder `npm run screen-map -- capture <the app>/docs/screen-map --dry-run` until it names
@@ -42,6 +42,10 @@ it running. **Done when** the page is open in front of the user and your reply n
    (screens behind a real payment or a real account): the user walks the explorer and says what's wrong.
 
 To **update** a map, run steps 2–5 again on what changed: new screens and links into `map.json`, then recapture.
+
+To **fix a screen** the user names from the viewer (its id or file, copied from its card): change the code, build,
+then `npm run screen-map -- capture <the app>/docs/screen-map --platform <p> --device <d> --screen <id>[,<id>]` for
+the screens the change touches. The open viewer refreshes by itself; say which screens to look at again.
 Keep each `hidden` the user set: it is their switch, not a stale entry.
 
 ## Rules
