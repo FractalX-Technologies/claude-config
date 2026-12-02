@@ -665,6 +665,29 @@ test('update pulls in the background and links a skill added upstream', async ()
   assert.equal(readlinkSync(link), path.join(friend, CORE, 'skills/new-upstream-skill'));
 });
 
+// The pull runs in the background of one session start, so it is the next one that can say what came in.
+test('update tells the next session start which commits the last pull brought, once', async () => {
+  const { friend, h, push } = published();
+  push('announced');
+  assert.equal(update(friend, h).stdout, '', 'news before anything was pulled');
+  assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/announced'))));
+
+  const r = update(friend, h);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(JSON.parse(r.stdout).systemMessage, /^claude-config pulled 1 new commit:\n- add announced$/);
+  assert.equal(update(friend, h).stdout, '', 'the same news shown twice');
+
+  // A long pull is cut at ten lines and says where the rest is.
+  for (let i = 1; i <= 11; i++) push(`batch-${i}`);
+  rmSync(path.join(friend, '.git/claude-config-last-update'));
+  update(friend, h);
+  assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/batch-11'))));
+  const lines = JSON.parse(update(friend, h).stdout).systemMessage.split('\n');
+  assert.equal(lines[0], 'claude-config pulled 11 new commits:');
+  assert.deepEqual(lines.slice(1, 11), Array.from({ length: 10 }, (_, i) => `- add batch-${11 - i}`));
+  assert.deepEqual(lines.slice(11), [`- and 1 more: git -C ${friend} log`]);
+});
+
 // A pull by hand, or an install that failed, leaves every link pointing at folders that moved: no rules, no guards.
 test('update relinks at once when the installed links dangle, without waiting for its interval', async () => {
   const { friend, h, push } = published();
