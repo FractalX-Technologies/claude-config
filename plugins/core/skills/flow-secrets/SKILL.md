@@ -31,7 +31,9 @@ shown. Every repo whose apps run with secrets in more than one environment must 
    - `command -v infisical` finds nothing → the CLI is missing: installing it is a machine install, the user's to
      approve (CLAUDE.md › Installs).
    - "No valid login session" → the user signs in: `! infisical login --domain <the address .infisical.yaml names>`.
-     It opens a browser and is theirs to do.
+     It opens a browser and is theirs to do. CLI 0.45.15 doesn't stop there: with no session, any command (this
+     check, a repo's script) starts that browser sign-in itself ("triggering login flow"). After a fresh install,
+     ask whether the user has signed in before running one; if one starts it, stop it and hand them the command.
    - "Could not fetch secrets" → the name is wrong, or this person may not read that environment. Access is the
      project owner's to give: never try another environment in its place.
 
