@@ -40,7 +40,8 @@ For the slice in front of you, and only that one:
 3. **Gates green**: unit, typecheck, lint, the repo's checks, the build. Then the e2e (Playwright for web and
    Electron, Maestro for mobile), with the data safety in [`E2E-SAFETY.md`](E2E-SAFETY.md): read it before the first
    e2e of a session.
-   - The full suite **once**, then the flows of the screens the slice touches a **second** time.
+   - Ask first (global `CLAUDE.md` › My machine). Once approved: the full suite **once**, then the flows of the
+     screens the slice touches a **second** time.
      A suite that takes the user's keyboard and screen: the touched screens' flows only (global `CLAUDE.md` › My
      machine).
    - Every build first, then the platforms' suites side by side. A flow that fails only while the other suite runs

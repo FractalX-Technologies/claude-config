@@ -35,6 +35,9 @@ config. It is loaded after this file.
 - A UI suite that takes this Mac's keyboard and screen (XCUITest on a Mac app) runs only for the screens the change
   touches, after saying how long it will hold them. Ask before the whole suite, and write what it left unrun as owed
   in `tasks/waivers.md`.
+- Ask before every e2e run (Maestro, Playwright, XCUITest, Android instrumented): say which flows and roughly how long,
+  and wait for my OK. Offer the flows of the touched screens first; a whole suite only when I ask for it. What I leave
+  unrun goes in `tasks/waivers.md`.
 
 ## Git
 
