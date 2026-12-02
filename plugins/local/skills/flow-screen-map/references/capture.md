@@ -17,9 +17,11 @@ the path `map.json` names.
 
 ## Web (Playwright)
 
-- One spec in `capture/` walks the routes with the app's test data, against a server on a free port, and calls
-  `page.screenshot({ path })` once a heading or test id of the page is visible.
-- A phone-sized viewport for a mobile web app, desktop otherwise: say which in the map's description.
-- Dark: `colorScheme: "dark"` in the spec's `use`.
+- One script in `capture/` starts the production build on a free local port, walks the routes with the app's test
+  data and calls `page.screenshot({ path })` once a heading or test id of the page is visible.
+- Check each response is a 200 before the picture: a not-found page has a heading too, and would be kept.
+- A phone viewport (390 × 844): the viewer's cards are phone-shaped and crop a desktop picture.
+- Dark: `colorScheme: "dark"` only reaches a site that follows the system; one with its own toggle keeps the choice
+  somewhere (often `localStorage`): set it with `page.addInitScript` before the first load.
 
 **Done when** every screen with a capture in `map.json` has its file, and `validate --require-shots` passes.
