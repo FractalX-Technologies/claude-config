@@ -52,7 +52,9 @@ In logs, traces, analytics, crash reports, screenshots, error messages and test 
 - A repo with more than one environment gets those variables from Infisical as the app starts
   (`.infisical.yaml` at its root), never from a copied file: global `CLAUDE.md` › Secrets and the `flow-secrets`
   skill.
-- `local.properties` and `.env` are never committed; their `.example` templates with dummy values are.
+- `local.properties` and `.env` are never committed. Settings that are no secret go in a versioned file the app loads
+  as it stands (the `flow-secrets` skill › What a wired repo holds); a repo not wired yet keeps an `.example`
+  template with dummy values.
 - **Nothing inside an app binary is secret**: an APK, an IPA or an ASAR opens in one command.
 - CI passes secrets as environment variables, never in a committed file or a workflow file.
 - **A secret that reached a commit is compromised**: rotate it. Deleting the line doesn't help.
