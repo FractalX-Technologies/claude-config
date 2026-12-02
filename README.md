@@ -20,7 +20,7 @@ path, and the hooks share `lib/`.
 | `plugins/*/skills/` | `~/.claude/skills/<name>` | `code-*` (how to write a language well), `flow-*` (debug, refactor, slices, ship, handoff…), `think-*` (grill, devil's advocate), design, motion and diagrams, and the `aws` stack's (AWS's own skills, under their names) |
 | `plugins/core/agents/` | `~/.claude/agents/` | `review-code`, `review-tests`, `review-security`, `review-parity` |
 | `plugins/core/hooks/` | `~/.claude/hooks/` | Guards on every tool call: secrets, dangerous commands, tests, lockfiles, generated files… See [`hooks/README.md`](plugins/core/hooks/README.md) |
-| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `vercel` and `cloudflare` (each person signs in, see [Vercel](#vercel) and [Cloudflare](#cloudflare)) |
+| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel` and `cloudflare` (each person signs in, see [Infisical](#infisical), [Vercel](#vercel) and [Cloudflare](#cloudflare)) |
 
 Your own facts (stack, projects, machine, the language Claude answers you in) go in `~/.claude/personal.md`, which
 `~/.claude/CLAUDE.md` imports last and which never leaves your machine. The repo itself is English only and doesn't
@@ -245,8 +245,8 @@ Add it to `plugins/local/.mcp.json` under `mcpServers`, by name, in the shape `c
   signs in with OAuth in the browser (`vercel`) fits: the token stays in each person's client. So does a public OAuth
   client id with its callback port (`"oauth": { "clientId": …, "callbackPort": … }`, what `--client-id` and
   `--callback-port` write); a client secret never does.
-- One that needs a token or a client secret (Infisical's `@infisical/mcp`, which reads and writes secrets) is added
-  by hand on each machine with `claude mcp add --scope user`, from a terminal outside a Claude session.
+- One that needs a token or a client secret is added by hand on each machine with `claude mcp add --scope user`, from
+  a terminal outside a Claude session.
 - A changed entry doesn't replace one already registered: remove the old one first (`claude mcp remove <name>`).
 - A server of one organisation's own (its internal API) doesn't go there either: that organisation's repo documents
   the `claude mcp add-json --scope user` line for it. A server this repo stops listing stays registered where it
@@ -288,6 +288,21 @@ The `cloudflare-guard` hook reads the code `execute` runs, because the grant can
 - Refused always: code that reads a secret value (a tunnel or WARP connector token, a Turnstile widget's secret).
 - Everything else asks: a write, a GraphQL query (a `POST`), a method the code computes, a raw `fetch`, and feedback
   to Cloudflare. In auto or bypass mode that is a refusal; approve it outside that mode.
+
+### Infisical
+
+`install.sh` registers Infisical Cloud EU's server, `https://eu.infisical.com/api/mcp`, as `infisical`: the projects,
+environments, folders and secret names of your organisation. The first time, run `/mcp` in a session, pick
+`infisical`, select **Authenticate**, sign in and choose **Describe Only** on the **Authorize Application** page.
+
+- Describe Only is the one lock. It returns names without values (`list-projects`, `list-folders`, `list-secrets`,
+  `get-secret`), which is all Claude may read (`instructions.md` › Secrets). Read Only and Full Access serve the
+  same tools with the values, so no hook can tell them apart, and every value read reaches the model.
+- To change the level, sign the client out in Infisical (**Personal Settings** › **General** › **Sessions**) and
+  authenticate again: `claude mcp remove` alone doesn't end its access.
+- It reaches only the organisation you were in when you authorized: switch organisation in Infisical first.
+- On US Cloud or a self-hosted instance, register your own URL under the same name (`https://app.infisical.com/api/mcp`,
+  or your instance's followed by `/api/mcp`); `install.sh` keeps an entry you registered.
 
 ### Auth0
 

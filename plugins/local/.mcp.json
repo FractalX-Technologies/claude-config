@@ -11,6 +11,10 @@
     "cloudflare": {
       "type": "http",
       "url": "https://mcp.cloudflare.com/mcp"
+    },
+    "infisical": {
+      "type": "http",
+      "url": "https://eu.infisical.com/api/mcp"
     }
   }
 }
