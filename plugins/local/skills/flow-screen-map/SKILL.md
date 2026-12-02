@@ -5,9 +5,9 @@ description: Map every screen of a mobile or web app and how they connect - find
 
 # Screen map
 
-**The map lives in the app's repository; the viewer only reads it.** `docs/screen-map/` holds `map.json` and the
-capture flows, both committed; the captures (`shots/`) are regenerated and gitignored. The viewer is a separate web
-app, run locally, that lists the maps it is pointed at.
+**The map lives in the app's repository; the viewer only reads it.** `docs/screen-map/` holds `map.json` and
+`capture.json` (how each screen is reached), both committed; the captures (`shots/`) are taken by the viewer's
+`capture` command and gitignored. The viewer is a separate web app, run locally, that lists the maps it is pointed at.
 
 ## Steps
 
@@ -21,9 +21,10 @@ app, run locally, that lists the maps it is pointed at.
 3. **Write `map.json`** in `docs/screen-map/` with zones (a colour each), screens, links in the order the app shows
    them, and a few flows worth walking (first launch, the main purchase, settings). Done when `validate` passes
    without `--require-shots`.
-4. **Capture**: write the capture flows in `docs/screen-map/capture/` and run them, the way
-   [`references/capture.md`](references/capture.md) says; add `docs/screen-map/shots/` to the app's `.gitignore`.
-   Done when `validate --require-shots` passes.
+4. **Capture**: write `docs/screen-map/capture.json` the way [`references/capture.md`](references/capture.md) says,
+   then from the viewer's folder `npm run screen-map -- capture <the app>/docs/screen-map --dry-run` until it names
+   no unreached screen, then without `--dry-run`, one platform at a time. Add `docs/screen-map/shots/` to the app's
+   `.gitignore`. Done when `validate --require-shots` passes.
 5. **Look at every capture**: start the viewer with `SCREEN_MAP_SOURCES=<the app>/docs/screen-map` (its README)
    on a free port, open the grid, and look at the pictures: a blank, half-loaded or wrong screen is recaptured, never
    kept. Done when each card shows the screen its title names.
@@ -41,3 +42,5 @@ Keep each `hidden` the user set: it is their switch, not a stale entry.
   with no picture of its own (a tab bar) is a `hub`.
 - Captures run against the app's fake or test data, never production, and never with a real account.
 - A capture is taken once the screen has settled: wait for an element of that screen, never a fixed sleep alone.
+- No app keeps a capture script of its own: what the command can't express yet is a change to the viewer, not a
+  script beside the map.

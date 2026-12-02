@@ -1,27 +1,31 @@
 # Capture the screens
 
-The flows that take the pictures are committed in `docs/screen-map/capture/`, so the next update reruns them instead
-of rediscovering how to reach each screen. Pictures go to `docs/screen-map/shots/<platform>/<theme>/<screen-id>.png`,
-the path `map.json` names.
+`capture.json`, beside `map.json`, says how to reach each screen; the viewer's `capture` command takes the pictures
+and writes their paths into `map.json`. Its format is the viewer's `src/modules/screen-map/capture/config.ts`, and
+its README says what each run does: read both before writing one.
 
-## iOS simulator (Maestro)
+## Per platform
 
-- Boot the simulator the user names, install a debug build, and drive it with Maestro flows: `launchApp` with the
-  app's launch arguments (fake data, start route, scenario) reaches most screens without tapping through.
-- Wait for the screen, then shoot: `extendedWaitUntil` on one of the screen's test ids (and, after a launch, for the
-  splash to be gone), then `takeScreenshot`.
-- Maestro writes screenshots under its output folder, by run and flow; copy them to the map's path with a small script
-  kept in `capture/`, so a rerun lands in the same place.
-- A launch screen shows for a moment only: `xcrun simctl io <device> screenshot` right after `launchApp` catches it.
-- Dark: the app's theme launch argument where it has one, else `xcrun simctl ui <device> appearance dark`.
+- **iOS and Android** (Maestro): the app id, the launch arguments every capture shares (fake data, a fixed clock,
+  onboarding skipped), `routeArgument` when the app opens a screen from a launch argument, and `permissions` so no
+  system prompt covers a screen. `settled` is what "loaded" means after a launch: an element of the app's own content
+  visible (an id pattern) and the splash gone.
+- **Web** (Playwright): `serve` is the app's own command with `{port}` (the production build: build it first), `cwd`
+  the app's folder relative to the map's. A phone viewport by default, since the viewer's cards are phone-shaped.
+- **Themes**: light and dark. On a phone they are the device's appearance, which the command sets; add an app
+  argument only when the app ignores the system. A site with its own toggle keeps the choice somewhere (often
+  `localStorage`): put that key in the theme's `localStorage`.
 
-## Web (Playwright)
+## Per screen
 
-- One script in `capture/` starts the production build on a free local port, walks the routes with the app's test
-  data and calls `page.screenshot({ path })` once a heading or test id of the page is visible.
-- Check each response is a 200 before the picture: a not-found page has a heading too, and would be kept.
-- A phone viewport (390 × 844): the viewer's cards are phone-shaped and crop a desktop picture.
-- Dark: `colorScheme: "dark"` only reaches a site that follows the system; one with its own toggle keeps the choice
-  somewhere (often `localStorage`): set it with `page.addInitScript` before the first load.
+- Reach it the shortest way the app allows: its route, then launch arguments (a scenario, a gate, a pop-up), then
+  steps. Steps name test ids, never coordinates.
+- A sheet or a step: the route of the screen under it plus the taps that open it. A sign-up: `after` the step before,
+  with only the steps that lead on, so each screen reads as one move.
+- `waitFor` the screen's own test id when the settled check could pass before it shows (a sheet, a gate).
+- A web page needs nothing when its route is its path and it has an `h1`; else `web.route`, `web.steps`.
+- What can't be reached on fake data, or shows too briefly to catch (a launch screen), is `skip` with why: the
+  handoff names each.
 
-**Done when** every screen with a capture in `map.json` has its file, and `validate --require-shots` passes.
+**Done when** `--dry-run` lists every screen or a skip, a full run takes every picture, and
+`validate --require-shots` passes. A picture that failed: fix its entry, rerun with `--screen <id>`.
