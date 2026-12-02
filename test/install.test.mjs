@@ -674,7 +674,7 @@ test('update tells the next session start which commits the last pull brought, o
 
   const r = update(friend, h);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(JSON.parse(r.stdout).systemMessage, /^claude-config pulled 1 new commit:\n- add announced$/);
+  assert.match(JSON.parse(r.stdout).systemMessage, /^claude-config has 1 new commit since the last session:\n- add announced$/);
   assert.equal(update(friend, h).stdout, '', 'the same news shown twice');
 
   // A long pull is cut at ten lines and says where the rest is.
@@ -683,9 +683,24 @@ test('update tells the next session start which commits the last pull brought, o
   update(friend, h);
   assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/batch-11'))));
   const lines = JSON.parse(update(friend, h).stdout).systemMessage.split('\n');
-  assert.equal(lines[0], 'claude-config pulled 11 new commits:');
+  assert.equal(lines[0], 'claude-config has 11 new commits since the last session:');
   assert.deepEqual(lines.slice(1, 11), Array.from({ length: 10 }, (_, i) => `- add batch-${11 - i}`));
   assert.deepEqual(lines.slice(11), [`- and 1 more: git -C ${friend} log`]);
+});
+
+// Most changes are committed in this clone by another session on the same machine: no pull ever brings them.
+test('update tells the next session start about commits made in this clone, once', () => {
+  const { friend, h, git } = published();
+  // A fresh stamp: no background pull racing the commit below for the index.
+  writeFileSync(path.join(friend, '.git/claude-config-last-update'), '');
+  assert.equal(update(friend, h).stdout, '', 'the history before the first session was announced');
+
+  writeFileSync(path.join(friend, 'README.md'), 'a local rule\n');
+  git(friend, 'commit', '-qam', 'docs: a local rule');
+  const r = update(friend, h);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(JSON.parse(r.stdout).systemMessage, /^claude-config has 1 new commit since the last session:\n- docs: a local rule$/);
+  assert.equal(update(friend, h).stdout, '', 'the same news shown twice');
 });
 
 // A pull by hand, or an install that failed, leaves every link pointing at folders that moved: no rules, no guards.

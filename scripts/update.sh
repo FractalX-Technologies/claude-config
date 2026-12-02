@@ -5,26 +5,34 @@
 # alone: that is the maintainer working, and a pull there would fight them.
 # Links that dangle (a pull by hand, an install that failed) mean no rules and no guards: those are relinked at
 # once, whatever the interval.
-# The session that pulls has already loaded the old files, so the next session start lists what came in, once.
+# Each session start lists, once, the commits since the last one: pulled, or made in this clone by another session.
 set -uo pipefail
 cat >/dev/null                         # the hook payload; unused
 
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 [ -d "$kit/.git" ] || exit 0
 stamp="$kit/.git/claude-config-last-update"
-news="$kit/.git/claude-config-news"
+seen="$kit/.git/claude-config-seen"
 
+# The commit the last session start saw. None yet: start from here rather than announce the whole history.
 # mv before reading: of two sessions starting together, only one shows the news.
-taken="$news.$$"
-if command -v jq >/dev/null 2>&1 && mv "$news" "$taken" 2>/dev/null; then
-  count=$(wc -l < "$taken" | tr -d ' ')
-  list=$(head -n 10 "$taken")
-  [ "$count" -le 10 ] || list="$list
+taken="$seen.$$"
+if command -v jq >/dev/null 2>&1 && head=$(git -C "$kit" rev-parse -q --verify HEAD); then
+  if mv "$seen" "$taken" 2>/dev/null; then
+    # An unknown commit (history rewritten, then pruned) lists nothing: the marker just moves on.
+    log=$(git -C "$kit" log --no-merges --format='- %s' "$(cat "$taken")..$head" 2>/dev/null)
+    rm -f "$taken"
+    if [ -n "$log" ]; then
+      count=$(printf '%s\n' "$log" | wc -l | tr -d ' ')
+      list=$(printf '%s\n' "$log" | head -n 10)
+      [ "$count" -le 10 ] || list="$list
 - and $((count - 10)) more: git -C $kit log"
-  plural=s; [ "$count" = 1 ] && plural=
-  jq -n --arg m "claude-config pulled $count new commit$plural:
+      plural=s; [ "$count" = 1 ] && plural=
+      jq -n --arg m "claude-config has $count new commit$plural since the last session:
 $list" '{systemMessage: $m}'
-  rm -f "$taken"
+    fi
+  fi
+  printf '%s\n' "$head" > "$taken" && mv "$taken" "$seen"
 fi
 
 minutes=$(( ${CLAUDE_CONFIG_UPDATE_HOURS:-6} * 60 ))
@@ -44,10 +52,6 @@ if [ ! -e "$claude/hooks/hooks.json" ] || [ ! -e "$claude/CLAUDE.md" ]; then lin
   [ -z "$(git status --porcelain)" ] || exit 0
   before=$(git rev-parse HEAD)
   GIT_TERMINAL_PROMPT=0 git pull --ff-only --quiet || exit 0
-  [ "$(git rev-parse HEAD)" != "$before" ] || exit 0
-  # Appended: news from a pull nobody has seen yet stays.
-  log=$(git log --no-merges --format='- %s' "$before..HEAD")
-  [ -z "$log" ] || printf '%s\n' "$log" >> "$news"
-  "$kit/install.sh" --quiet
+  [ "$(git rev-parse HEAD)" = "$before" ] || "$kit/install.sh" --quiet
 ) >/dev/null 2>&1 </dev/null &
 exit 0
