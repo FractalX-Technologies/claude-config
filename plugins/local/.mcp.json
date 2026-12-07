@@ -15,6 +15,10 @@
     "infisical": {
       "type": "http",
       "url": "https://eu.infisical.com/api/mcp"
+    },
+    "clerk": {
+      "type": "http",
+      "url": "https://mcp.clerk.com/mcp"
     }
   }
 }

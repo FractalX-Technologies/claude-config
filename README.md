@@ -20,7 +20,7 @@ path, and the hooks share `lib/`.
 | `plugins/*/skills/` | `~/.claude/skills/<name>` | `code-*` (how to write a language well), `flow-*` (debug, refactor, slices, ship, handoff…), `think-*` (grill, devil's advocate), design, motion and diagrams, and the `aws` stack's (AWS's own skills, under their names) |
 | `plugins/core/agents/` | `~/.claude/agents/` | `review-code`, `review-tests`, `review-security`, `review-parity` |
 | `plugins/core/hooks/` | `~/.claude/hooks/` | Guards on every tool call: secrets, dangerous commands, tests, lockfiles, generated files… See [`hooks/README.md`](plugins/core/hooks/README.md) |
-| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel` and `cloudflare` (each person signs in, see [Infisical](#infisical), [Vercel](#vercel) and [Cloudflare](#cloudflare)) |
+| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel`, `cloudflare` and `clerk` (each person signs in, see [Infisical](#infisical), [Vercel](#vercel), [Cloudflare](#cloudflare) and [Clerk](#clerk)) |
 
 Your own facts (stack, projects, machine, the language Claude answers you in) go in `~/.claude/personal.md`, which
 `~/.claude/CLAUDE.md` imports last and which never leaves your machine. The repo itself is English only and doesn't
@@ -302,6 +302,21 @@ The `cloudflare-guard` hook reads the code `execute` runs, because the grant can
 - Refused always: code that reads a secret value (a tunnel or WARP connector token, a Turnstile widget's secret).
 - Everything else asks: a write, a GraphQL query (a `POST`), a method the code computes, a raw `fetch`, and feedback
   to Cloudflare. In auto or bypass mode that is a refusal; approve it outside that mode.
+
+### Clerk
+
+`install.sh` registers Clerk's server, `https://mcp.clerk.com/mcp`, as `clerk`. The first time, run `/mcp` in a
+session, pick `clerk`, select **Authenticate**, sign in with your Clerk dashboard account and pick only the workspaces
+you work on (up to five). It reaches what your workspace role reaches: applications, instance settings, native apps
+and redirects, users, organizations, domains, and Clerk's SDK snippets.
+
+The `clerk-guard` hook decides per tool, because the grant can change those workspaces:
+
+- Reads pass: `whoami`, `list_*`, `get_*`, `check_*`, the SDK snippets.
+- Refused always: secret keys (`include_secret_keys`; the secret key lives in Infisical) and
+  `create_production_instance`, which can't be undone: make production in the dashboard.
+- Everything else asks: applications, instance settings, native apps, redirects, users, a dashboard session link,
+  feedback to Clerk. In auto or bypass mode that is a refusal; approve it outside that mode.
 
 ### Infisical
 
