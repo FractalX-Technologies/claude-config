@@ -31,6 +31,8 @@
 
 - More than three steps → write the plan in `tasks/todo.md` and work through it.
 - After a correction, add it to `tasks/lessons.md` as "pattern → rule".
+- In a repo that has joined the knowledge base, read its pages and the catalog before building, and update what the
+  change made stale once it lands (`flow-knowledge`).
 - Something you can't test, or a task run without tests → a waiver in `tasks/waivers.md`, mentioned in the handoff.
 - Commits: `type(scope): subject` (`feat`, `fix`, `refactor`, `test`, `chore`, `docs`), imperative, one logical change.
 

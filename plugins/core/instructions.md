@@ -9,9 +9,10 @@ Holds in every session: with a person at the keyboard, or with nobody there.
 - They come from the `claude-config` repo (`~/.claude-config`), linked into `~/.claude/`; a change to them is a
   commit there. `personal.md` is the only file of mine that stays out of it.
 - A project's `CLAUDE.md` only names its facts: shape, write path, commands, deliberate exceptions to these rules,
-  and pointers into `docs/` — `docs/DOMAIN.md` for the business, `docs/runbooks/` for procedures.
+  and pointers into its docs — `DOMAIN` for the business, `runbooks/` for procedures. The docs live in the team's
+  knowledge base once the repo has joined it (the `flow-knowledge` skill), in its `docs/` until then.
 - A lesson that holds beyond one project goes into the global rules; a project fact goes into its `CLAUDE.md` or
-  `docs/`.
+  its docs; knowledge that spans repos goes into the knowledge base.
 
 ## Language
 

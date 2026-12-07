@@ -55,6 +55,20 @@ there (`plugins/core/settings.json`; an `attribution` or `includeCoAuthoredBy` o
 server of yours with the same name is left as it is. Anything it replaces (an old `CLAUDE.md`, a skill with the same name) moves to
 `~/.claude/backups/claude-config-<date>/`.
 
+### Knowledge base
+
+If your team keeps a knowledge base (a Git repo of Markdown pages for every repo, plus a catalog of what each repo
+provides and consumes), clone it and tell the kit where it is:
+
+```bash
+git clone <your knowledge-base repo> ~/code/knowledge-base
+~/.claude-config/install.sh --knowledge ~/code/knowledge-base   # `none` forgets it
+```
+
+The choice is kept in `~/.claude/claude-config.json`. A session start then names the pages of the repo it opens and
+keeps the clone fresh, and a turn that changed code a page covers is reminded to update that page. The
+`flow-knowledge` skill holds the process. The knowledge base's own README holds its layout and how a repo joins.
+
 ### Factory profile
 
 For a session a workflow starts and nobody watches. On a machine that has a person's `~/.claude`, it goes into a

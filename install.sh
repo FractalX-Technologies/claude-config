@@ -14,7 +14,7 @@ quiet=0
 
 usage() {
   cat <<'EOF'
-Usage: install.sh [--profile <name>] [--config-dir <dir>] [--stacks <list>] [--uninstall] [--quiet]
+Usage: install.sh [--profile <name>] [--config-dir <dir>] [--stacks <list>] [--knowledge <dir>] [--uninstall] [--quiet]
 
   (no flag)        link rules, agents, hooks and the skills into ~/.claude, write the CLAUDE.md that imports the
                    plugins' instructions, register the hooks, turn the attribution of commits and pull requests
@@ -26,6 +26,8 @@ Usage: install.sh [--profile <name>] [--config-dir <dir>] [--stacks <list>] [--u
                    The factory profile needs it, in a folder named .claude, and owns that folder's settings.json
   --stacks <list>  whose skills to link besides the profile's: stacks separated by commas (mobile,web), `all`
                    (the default) or `none`. The choice is remembered for the runs that follow
+  --knowledge <dir>  the local clone of your team's knowledge base (the flow-knowledge skill): sessions are told
+                   its pages for the repo they open and which ones a change touches. `none` forgets it. Remembered
   --uninstall      remove those links, the CLAUDE.md it wrote, hooks and MCP servers; backups and
                    ~/.claude/personal.md stay
   --quiet          print nothing unless something fails
@@ -36,6 +38,8 @@ stacks_arg=all
 stacks_given=0
 profile_arg=""
 config_dir=""
+knowledge_arg=""
+knowledge_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --uninstall) mode=uninstall ;;
@@ -46,6 +50,8 @@ while [ $# -gt 0 ]; do
     --config-dir=?*) config_dir="${1#--config-dir=}" ;;
     --stacks) [ $# -ge 2 ] || { usage >&2; exit 64; }; stacks_arg="$2"; stacks_given=1; shift ;;
     --stacks=*) stacks_arg="${1#--stacks=}"; stacks_given=1 ;;
+    --knowledge) [ $# -ge 2 ] && [ -n "$2" ] || { usage >&2; exit 64; }; knowledge_arg="$2"; knowledge_given=1; shift ;;
+    --knowledge=?*) knowledge_arg="${1#--knowledge=}"; knowledge_given=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 64 ;;
   esac
@@ -160,6 +166,15 @@ save_state() {                         # jq's arguments
 remember() {
   if [ -n "$profile_arg" ]; then
     if [ "$profile" = local ]; then save_state 'del(.profile)'; else save_state --arg p "$profile" '.profile = $p'; fi
+  fi
+  if [ "$knowledge_given" = 1 ]; then
+    if [ "$knowledge_arg" = none ]; then save_state 'del(.knowledge)'
+    else
+      # Kept as the person wrote it, ~ included: the hooks expand it, so the path follows them to another machine.
+      save_state --arg k "$knowledge_arg" '.knowledge = $k'
+      local at="${knowledge_arg/#\~/$HOME}"
+      [ -d "$at/.git" ] || say "Knowledge base: $at is no git clone yet. Clone your team's knowledge base there."
+    fi
   fi
   [ "$stacks_given" = 1 ] || return 0
   if [ "$stacks_arg" = all ]; then save_state 'del(.stacks)'

@@ -742,3 +742,21 @@ test('update waits for its interval and never pulls over local edits', async () 
   assert.ok(!existsSync(path.join(friend, CORE, 'skills/too-soon')), 'pulled over a local edit');
   assert.equal(readFileSync(path.join(friend, 'README.md'), 'utf8'), 'a local edit\n');
 });
+
+// The knowledge-base hooks find the clone through the state file, so the choice must survive the auto-update.
+test('--knowledge remembers the clone as written, ~ included; a run with no flag keeps it, and none forgets it', () => {
+  const h = home();
+  const state = () => JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8'));
+  const missing = install(h, ['--knowledge', '~/code/kb']);
+  assert.equal(state().knowledge, '~/code/kb');
+  assert.match(missing.stdout, /no git clone yet/);
+
+  mkdirSync(path.join(h, 'code/kb/.git'), { recursive: true });
+  assert.doesNotMatch(install(h, ['--knowledge=~/code/kb']).stdout, /no git clone yet/);
+  install(h, ['--quiet']);
+  assert.equal(state().knowledge, '~/code/kb');
+
+  install(h, ['--knowledge', 'none']);
+  assert.equal(existsSync(path.join(h, '.claude/claude-config.json')), false);
+  assert.equal(run(h, ['--knowledge']).status, 64);
+});

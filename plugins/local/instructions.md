@@ -46,6 +46,7 @@ config. It is loaded after this file.
   (`flow-sweet-dreams`) commits each phase on its branch, since nobody is there to try it.
 - A change to the global config (`~/.claude-config`: rules, skills, agents, hooks, this file) has nothing to try:
   commit and push it to `main` as soon as it's made, from any session, whatever repo that session is in.
+- So has a change to the knowledge base (`flow-knowledge`): commit and push it to `main` once its check is green.
 - Past that OK, run `git` and `gh` without asking, on any branch, `main` included: commit, push, merge, rebase, pull
   requests and every other `gh` write.
 - Other sessions share my checkouts. Run `git status -sb` right before every `switch`, `commit` or `push`, and
