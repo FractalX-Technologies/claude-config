@@ -38,7 +38,8 @@ const context = (dir, env) => {
 
 test('knowledge-context: silent without a knowledge base, and says so when its clone is missing', () => {
   const home = sandbox({});
-  assert.equal(context(project('shop'), { HOME: home, CLAUDE_KNOWLEDGE_DIR: '' }), '');
+  // CLAUDE_CONFIG_DIR too: the machine's own claude-config.json may name a knowledge base.
+  assert.equal(context(project('shop'), { HOME: home, CLAUDE_CONFIG_DIR: home, CLAUDE_KNOWLEDGE_DIR: '' }), '');
   assert.match(context(project('shop'), { CLAUDE_KNOWLEDGE_DIR: path.join(home, 'nowhere') }), /no clone there/);
 });
 

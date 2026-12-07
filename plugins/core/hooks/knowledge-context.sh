@@ -28,7 +28,7 @@ if kb_joined; then
   pages=$(cd "$kb/content/docs/repos/$kb_repo" 2>/dev/null && find . -type f \( -name '*.md' -o -name '*.mdx' \) | sed 's|^\./||' | sort | head -60 | tr '\n' ' ')
   ctx="$ctx
 This repo ($kb_repo) has joined: its docs are $kb/content/docs/repos/$kb_repo/, not docs/ here. Pages: ${pages:-none yet}
-Read the ones the task needs (rg -n '^description:' on that folder). After a change lands, run $kb/scripts/affected.mjs and update what it lists."
+Pick the ones the task needs from the index (node $kb/scripts/index.mjs --repo $kb_repo: path, title, description per page). After a change lands, run $kb/scripts/affected.mjs and update what it lists."
 elif [ -n "$kb_repo" ]; then
   ctx="$ctx
 This repo ($kb_repo) hasn't joined yet: its docs are still in the repo."
