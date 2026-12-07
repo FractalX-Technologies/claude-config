@@ -15,8 +15,9 @@ and files the build reads (contracts, tokens, assets).
 
 ## Read: before a change
 
-1. **The repo's pages.** Read only the ones that bear on the task, by path or by description:
-   `rg -n '^description:' <kb>/content/docs/repos/<repo>`. Don't load the whole folder.
+1. **The index, then the pages.** `node <kb>/scripts/index.mjs --repo <repo>` prints one line per page: path, type,
+   title, description (`--section standards`, `--type runbook`). Open only the pages the task needs, and read a
+   page's lead paragraph before its sections. Never load a whole folder.
 2. **Standards before choosing.** Before picking a technology, a provider or a pattern, read
    `content/docs/standards/`: what the team already chose (stack, identity, APIs, secrets, delivery). A choice that
    differs is the owner's decision, recorded in `decisions/`.
@@ -48,8 +49,11 @@ the check is green.
 - **One home per fact.** Link to the page that owns a fact instead of restating it. When a page stops being true,
   delete or rewrite it; git keeps the history. Mark it `status: deprecated` with `supersededBy` only while
   something still links to it.
+- **Start from the template:** `npm run new -- <type> <path>` in the knowledge base. Frontmatter, a two- or
+  three-line lead, then the template's sections; no H1 in the body.
 - **`description`:** one specific line. It is what an agent reads to decide whether to open the page.
-- **`covers`:** the code globs the page describes, so `affected.mjs` finds it when they change.
+- **`covers`:** the code globs the page describes, so `affected.mjs` finds it when they change. A repo's runbook or
+  reference must have it.
 - **Code links:** point at the file on the code host, never a copy of the code.
 - **Never** a secret value, a token, or a person's private data.
 
