@@ -23,6 +23,9 @@
     client keeps presentation only: layout, navigation, locale formatting, and input checks that mirror the server's.
     On Supabase the backend is its SQL functions and Edge Functions ([Supabase rules](../supabase/RULE.md)). A
     local-only app has no backend and keeps its logic in the app.
+12. Every operation (admin, back-office or ops) is an **API endpoint first**, and gets a **CLI command**, so an agent can
+    run it as easily as a person. The panel, the CLI and any MCP server or skill are thin clients of that one endpoint:
+    the same authorization, the same audit, no logic of their own ([agent-ready](references/agent-ready.md)).
 
 ## How work flows
 
@@ -44,4 +47,5 @@
 | [`haptics.md`](references/haptics.md) | which mobile moments get a haptic, which type per platform, where it lives, how to test it | mobile UI code |
 | [`screens-motion.md`](references/screens-motion.md) | horizontal rows edge to edge, picture headers glued to the top, pinned bars as one pane, a card growing into the screen it opens | mobile screens, navigation hosts |
 | [`naming.md`](references/naming.md) | screens, components, role suffixes, when a component becomes a screen | UI code |
+| [`agent-ready.md`](references/agent-ready.md) | operations as endpoints, the CLI over them (commands, `--json`, exit codes, confirms, sign-in), generated docs, MCP | admin panels, `cli/`, `mcp/`, API specs |
 | [`pull-requests.md`](references/pull-requests.md) | commits, branches, what a PR states, changelog, review | `CHANGELOG.md`, PR templates |
