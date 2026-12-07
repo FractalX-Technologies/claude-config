@@ -22,6 +22,8 @@ Guards that run on every project, whatever Claude remembers. Each one enforces a
 | `subagent-cap` | before Agent | ask | The 9th subagent in a session and every one after it (`CLAUDE_SUBAGENT_CAP`, default 8). |
 | `dotnet-format-check` | after Edit, Write | tells Claude | A `.cs` file inside a solution that isn't whitespace-clean (`dotnet format whitespace --folder`: no restore, no download). |
 | `no-hardcoded-visuals` | after Edit, Write | tells Claude | Raw colours, inline font sizes and physical directions (`marginLeft`, `text-align: left`) in screens: `composeApp/`, `androidApp/`, `iosApp/`, `macosApp/`, `src/renderer/`, `src/app/`, `src/components/`. Themes, tokens, `components/ui/`, generated code and tests are skipped. |
+| `knowledge-context` | session start | adds context | Nothing. When a knowledge base is configured (`install.sh --knowledge`), names its clone, the pages of the repo the session opens (paths only) and where to check what other repos provide; refreshes a clean clone in the background, at most hourly. |
+| `knowledge-affected` | when Claude stops | reminds once | Code changed that a knowledge-base page covers (`covers` in its frontmatter), in a repo that has joined: names those pages once per set of changes, so they are updated when the change lands. |
 | `stop-checklist` | when Claude stops | reminds once | Source changed in a repo with a `CHANGELOG.md`, and the changelog didn't get its line. Repos without one are never stopped. |
 
 ## How they decide
