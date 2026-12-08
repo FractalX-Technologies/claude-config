@@ -36,7 +36,7 @@ src/
 ├── hooks/                    client hooks
 ├── providers/                client context providers
 ├── stores/                   client-only UI state (zustand), if needed
-├── auth.ts                   own API: Auth.js configuration
+├── auth.ts                   own API: the sign-in (Clerk on the server, the gate, a second step)
 ├── proxy.ts                  the request gate
 └── instrumentation.ts        error reporting and tracing (Sentry, OpenTelemetry), config loading at startup
 ```
@@ -76,11 +76,18 @@ Some apps keep these folders at the root, without `src/`.
 
 ## Sign-in (own API)
 
-- Auth.js (`src/auth.ts`) with the company identity provider.
+- **Clerk, through its backend SDK, on the server** (`src/auth.ts`). The person signs in on Clerk's page and comes
+  back to the app's own callback; the server keeps Clerk's session id in a sealed `HttpOnly` cookie and asks Clerk for
+  the token it sends the backend. Where the web library is in the catalog (RULE.md › Every app), its `web-auth` does
+  all of this: `createAuth`, never written again.
+- Never `@clerk/nextjs` or Clerk's scripts in the page: their `__session` cookie holds a token the page's scripts can
+  read, and only the server calls the backend.
 - `proxy.ts` is **default-deny**: only the sign-in page, the auth routes and static assets pass without a session.
+- Every protected page **and every Server Action** starts with the signed-in check: Next posts an action to whichever
+  page's route holds it, an open one too, so the gate alone doesn't cover it.
 - A request is signed in only when the session check returns a valid verdict (secret usable, session present and not
   expired), never on `if (session)`. If the check can't run, the answer is "signed out".
-- Never loosen the gate to make something work. Tests create a session cookie instead.
+- Never loosen the gate to make something work. Tests sign in through a fake Clerk instead.
 
 ## Sign-in (Supabase)
 

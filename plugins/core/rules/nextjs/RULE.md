@@ -26,7 +26,7 @@ shapes. Find yours before changing data access, then follow its section and **Ev
 
 | Backend | How to tell |
 |---|---|
-| **Own API** | server code calls a backend URL through `lib/api.ts` (`import "server-only"`); sign-in with Auth.js |
+| **Own API** | server code calls a backend URL through `lib/api.ts` (`import "server-only"`); sign-in with Clerk on the server |
 | **Supabase** | `@supabase/ssr` clients (usually in `lib/supabase/`); the proxy refreshes the Supabase session |
 
 ## Every app

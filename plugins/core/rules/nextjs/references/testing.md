@@ -25,7 +25,8 @@ paths:
 - They run against the **production build** (`npm run test:e2e` builds first) and the real backend with a test
   database. `npx --no -- playwright test` reuses the last build: rebuild after changing app code.
 - Locators by role and label, like a user (by test id in a translated app); no CSS selectors or XPath.
-- Tests create a session cookie in a fixture. They never loosen the sign-in gate.
+- Tests sign in through a fake of the identity provider (a fake Clerk, or Supabase's local stack), or create a session
+  cookie in a fixture. They never loosen the sign-in gate.
 - No `waitForTimeout`: wait for what you expect to appear.
 
 ## Data
