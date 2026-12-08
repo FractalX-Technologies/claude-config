@@ -48,9 +48,9 @@ shapes. Find yours before changing data access, then follow its section and **Ev
    tests pass.
 10. Server Components, Server Actions and route handlers fetch, forward and render; business logic lives in the
     backend (the own API, or Supabase's SQL and Edge Functions), shared by every client ([thin UI](../shared/RULE.md)).
-11. A FractalX web is built on [web-core](https://github.com/FractalX-Technologies/web-core) (`@fractalx-technologies/web-*`,
-    one pinned version): its shadcn kit and console, sign-in, the backend's envelope, Next's config and the Playwright
-    fakes. Something every FractalX web needs goes in web-core first, in a release of its own, then into the products.
+11. Where the knowledge base's catalog has the team's web library (`catalog/web-core.yaml`), a web is built on it, at
+    one pinned version: its shadcn kit and console, sign-in, the backend's envelope, Next's config and the Playwright
+    fakes. Something every web needs goes in web-core first, in a release of its own, then into the products.
 
 ## Own API
 
