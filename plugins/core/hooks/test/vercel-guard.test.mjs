@@ -59,7 +59,7 @@ test('vercel-guard: every other tool asks first, and refuses where a prompt is n
 });
 
 test("vercel-guard: other servers' tools are not its business", () => {
-  for (const t of ['mcp__auth0__auth0_list_logs', 'Bash', 'mcp__other__get_project_env']) {
+  for (const t of ['mcp__other__list_logs', 'Bash', 'mcp__other__get_project_env']) {
     assert.equal(runHook('vercel-guard', { tool_name: t, permission_mode: 'default', tool_input: {} }).status, 0, t);
   }
 });

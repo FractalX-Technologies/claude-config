@@ -155,7 +155,7 @@ cross_h            = 40
 Stroke: `ink @ 0.20`, `stroke-width=0.8`, `rx=6`. Fill: `ink @ 0.05`. Icon at `(16, cross_y(k) + 10)`, name centered at `(effective_w / 2, cross_y(k) + 22)`, subtitle at `(effective_w / 2, cross_y(k) + 34)`.
 
 Reserved cross-cutting *concerns* (informational; user can name the actual bar whatever they want):
-- **Identity / Security** — Keycloak, LDAP/AD, Okta, Auth0, OIDC providers
+- **Identity / Security** — Keycloak, LDAP/AD, Okta, Clerk, OIDC providers
 - **Observability** — Prometheus + Grafana, Datadog, OpenTelemetry, Loki
 - **Backup / DR** — Velero, Restic, snapshot orchestrators
 - **Governance / Lineage** — OpenMetadata, DataHub, Apache Atlas

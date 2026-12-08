@@ -224,7 +224,7 @@ Closing review:
 ## Plugin route — not supported yet
 
 - The review agents read `~/.claude/rules/…`; a plugin carries no rules.
-- `vercel-guard` and `auth0-read-only` match `mcp__vercel__.*` / `mcp__auth0__.*`; a plugin's server gets another
+- `vercel-guard` matches `mcp__vercel__.*`; a plugin's server gets another
   tool prefix (not probed live).
 - `protect-config` guards `~/.claude/hooks` and that link's target, not a plugin cache.
 - Hook messages and two skills name `~/.claude/hooks`, `~/.claude/rules`; `flow-secrets`, named by core's

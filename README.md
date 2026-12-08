@@ -333,27 +333,6 @@ environments, folders and secret names of your organisation. The first time, run
 - On US Cloud or a self-hosted instance, register your own URL under the same name (`https://app.infisical.com/api/mcp`,
   or your instance's followed by `/api/mcp`); `install.sh` keeps an entry you registered.
 
-### Auth0
-
-The Auth0 MCP server reads the tenant: applications, APIs, Actions, forms and, above all, its logs when a sign-in
-fails. It never writes: the tenant is production's, and every change to it is Terraform code in the platform IaC repo,
-applied by its pipeline.
-
-Each person adds it once, from a terminal outside a Claude session:
-
-```bash
-npx @auth0/auth0-mcp-server init --client claude-code --read-only --scopes 'read:*'
-```
-
-- Pick **User** scope (`~/.claude.json`), never Project (`.mcp.json`, which gets committed).
-- The browser opens to sign in and pick the tenant; the token stays in the macOS keychain.
-- Three locks, each enough alone: the token's scopes only read, `--read-only` hides the tools that write, and the
-  `auth0-read-only` hook refuses any of them that is still there.
-- `npx @auth0/auth0-mcp-server session` shows who is signed in; `logout` ends it.
-- `init` writes `~/.claude.json` only. A Claude profile with its own `CLAUDE_CONFIG_DIR` (Orca's account switcher)
-  doesn't read it: copy the entry with `claude mcp add-json --scope user auth0 "$(jq -c .mcpServers.auth0 ~/.claude.json)"`
-  from a terminal of that profile.
-
 ## Uninstall
 
 ```bash
