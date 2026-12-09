@@ -7,7 +7,7 @@ Install it once and it keeps itself up to date.
 ## What's inside
 
 The content lives in plugin folders, `plugins/<name>/`: `core` (what every session gets), `local` (a person at the
-keyboard) and one per stack (`mobile`, `web`, `backend`, `infra`, `aws`). A new skill goes in the plugin of whoever needs
+keyboard) and one per stack (`mobile`, `web`, `backend`, `infra`, `aws`, `seo`). A new skill goes in the plugin of whoever needs
 it. Rules, agents and hooks stay whole in `core`: each folder is one link, rules point at each other by relative
 path, and the hooks share `lib/`.
 
@@ -17,10 +17,10 @@ path, and the hooks share `lib/`.
 | `plugins/local/instructions.md` | imported by `~/.claude/CLAUDE.md` | How Claude works with a person at the keyboard: modes, your machine, when to commit |
 | `plugins/factory/` | a config folder of its own | For a run nobody watches (CI): its instructions and the commands it is denied. See [Factory profile](#factory-profile) |
 | `plugins/core/rules/` | `~/.claude/rules/` | Rules per stack (shared, KMP, Android, iOS, macOS, Next.js, NestJS, .NET, Electron, Supabase, Terraform, GitHub Actions). Each `RULE.md` loads with the files its `paths:` names |
-| `plugins/*/skills/` | `~/.claude/skills/<name>` | `code-*` (how to write a language well), `flow-*` (debug, refactor, slices, ship, handoff…), `think-*` (grill, devil's advocate), design, motion and diagrams, and the `aws` stack's (AWS's own skills, under their names) |
+| `plugins/*/skills/` | `~/.claude/skills/<name>` | `code-*` (how to write a language well), `flow-*` (debug, refactor, slices, ship, handoff…), `think-*` (grill, devil's advocate), design, motion and diagrams, the `aws` stack's (AWS's own skills, under their names) and the `seo` stack's (OpenSEO's) |
 | `plugins/core/agents/` | `~/.claude/agents/` | `review-code`, `review-tests`, `review-security`, `review-parity` |
 | `plugins/core/hooks/` | `~/.claude/hooks/` | Guards on every tool call: secrets, dangerous commands, tests, lockfiles, generated files… See [`hooks/README.md`](plugins/core/hooks/README.md) |
-| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel`, `cloudflare` and `clerk` (each person signs in, see [Infisical](#infisical), [Vercel](#vercel), [Cloudflare](#cloudflare) and [Clerk](#clerk)) |
+| `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel`, `cloudflare`, `clerk` and `openseo` (each person signs in, see [Infisical](#infisical), [Vercel](#vercel), [Cloudflare](#cloudflare), [Clerk](#clerk) and [OpenSEO](#openseo)) |
 
 Your own facts (stack, projects, machine, the language Claude answers you in) go in `~/.claude/personal.md`, which
 `~/.claude/CLAUDE.md` imports last and which never leaves your machine. The repo itself is English only and doesn't
@@ -40,7 +40,7 @@ Then restart Claude Code, check `/hooks`, and write your stack in `~/.claude/per
 Every install links the skills of `core` and `local`, and of every stack. To link only some stacks' skills:
 
 ```bash
-~/.claude-config/install.sh --stacks web,backend   # mobile, web, backend, infra, aws · all (the default) · none
+~/.claude-config/install.sh --stacks web,backend   # mobile, web, backend, infra, aws, seo · all (the default) · none
 ```
 
 The `aws` stack adds 27 skills, and each skill's description is read in every session: leave it out where nobody
@@ -333,6 +333,18 @@ environments, folders and secret names of your organisation. The first time, run
 - On US Cloud or a self-hosted instance, register your own URL under the same name (`https://app.infisical.com/api/mcp`,
   or your instance's followed by `/api/mcp`); `install.sh` keeps an entry you registered.
 
+### OpenSEO
+
+`install.sh` registers OpenSEO's hosted server, `https://app.openseo.so/mcp`, as `openseo`: keyword, search result,
+backlink and AI-answer research, site audits, rank tracking and Search Console, with data from DataForSEO. The first
+time, run `/mcp` in a session, pick `openseo` and sign in. The skills that use it are the `seo` stack's.
+
+- Research spends the account's credits; reads of projects, saved results and Search Console are free. Each skill's
+  Project overrides say what waits for an OK: a paid call nobody asked for, a batch over 2,000 credits, a public
+  report.
+- Where the claude.ai connector for OpenSEO is on too, remove it (**Customize** › **Connectors**), so one connection
+  serves the tools.
+
 ## Uninstall
 
 ```bash
@@ -355,6 +367,10 @@ stay.
   [`NOTICE`](plugins/aws/NOTICE) are beside them. Changed here: each `SKILL.md` records its source and gets a
   Project overrides section, and six files carry a note where a line was reworded for the content test. The copy
   comes from the repository, not from `aws configure agent-toolkit`, whose catalog may be a version ahead or behind.
+- The `seo` stack is the skills of [OpenSEO](https://github.com/every-app/open-seo)'s plugin (MIT), copied from its
+  repository with its [`LICENSE`](plugins/seo/LICENSE) beside them. Changed here: each `SKILL.md` records its source
+  and gets a Project overrides section, nine descriptions gain the sentence that says when to use them, and one
+  example in `local-seo` is reworded for the content test.
 - An adopted skill is a copy that nothing updates by itself. Ask Claude whether a skill has an update: the
   `meta-skill-updates` skill compares each copy with its source (`check.sh`, through `gh`) and merges a newer
   version in, with this config's changes kept. A copy with no source in its frontmatter is listed as `unknown`.

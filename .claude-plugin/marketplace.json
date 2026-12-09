@@ -35,6 +35,10 @@
     {
       "name": "aws",
       "source": "./plugins/aws"
+    },
+    {
+      "name": "seo",
+      "source": "./plugins/seo"
     }
   ]
 }

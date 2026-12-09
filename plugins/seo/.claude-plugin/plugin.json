@@ -1,0 +1,7 @@
+{
+  "name": "seo",
+  "description": "Search and AI visibility research through OpenSEO: its skills, adopted.",
+  "dependencies": [
+    "core"
+  ]
+}

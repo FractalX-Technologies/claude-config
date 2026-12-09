@@ -19,6 +19,10 @@
     "clerk": {
       "type": "http",
       "url": "https://mcp.clerk.com/mcp"
+    },
+    "openseo": {
+      "type": "http",
+      "url": "https://app.openseo.so/mcp"
     }
   }
 }
