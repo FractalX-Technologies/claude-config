@@ -6,7 +6,8 @@ description: Start, stop or check a repo's parked dev database (a cloud PostgreS
 # Dev's parked database
 
 A dev database that is **parked** stays stopped while nobody tries anything. A merge's release starts it before it
-migrates, and a job in the cloud stops it every night at a fixed hour. In between, a person starts it with this skill
+migrates, and a job in the cloud stops it once nobody has used it for a while (the
+project's infrastructure names how long). In between, a person starts it with this skill
 to try something. Production's database never stops: this skill refuses it.
 
 ## Steps
@@ -20,14 +21,14 @@ to try something. Production's database never stops: this skill refuses it.
 3. **Act.**
    - Status: report `state` (`Ready`, `Stopped`, `Starting`, `Stopping`).
    - Start: `az postgres flexible-server start -g <group> -n <server> --subscription <id>`. It takes 2–4 minutes.
-   - Stop: only when the user asks. Say first that whoever is using dev loses it, and that the nightly job stops it
-     anyway.
+   - Stop: only when the user asks. Say first that whoever is using dev loses it, and that the idle stop stops it
+     anyway once nobody uses it.
    **Done when** `state` is what was asked: `Ready` after a start, `Stopped` after a stop.
 4. **Prove it, after a start.** Call one of the backend's reads that touches the database (not only its health
    path, which answers without one). A backend that scales to zero takes up to a minute to answer the first call.
    **Done when** that read answers 200.
-5. **Tell the user** the server's state, and when the nightly job stops it again (the project's infrastructure
-   names the hour).
+5. **Tell the user** the server's state, and that the idle stop turns it off again once nobody has used it for
+   the project's idle time (its infrastructure names it). Using the backend keeps it on.
 
 ## Never
 
