@@ -34,10 +34,11 @@ platform sets an app's settings on its container.
     block for anything created there.
 11. **Dev is on only while something is tried there**, to save its cost. Its database is stopped, never deleted, and
     its apps scale to zero. A merge's release starts the database before it migrates; production's promotion stops
-    it once production runs dev's version; a scheduled run stops it again (Azure starts a server stopped for 7 days);
-    a manual run starts it for a test with no merge. The deployer may start and stop that one server, nothing more.
-    Production never stops. A new project's dev ships parked the same way: the template's `dev-database` composite
-    (its `docs/backend.md`), never a copy of it. Terraform can't refresh a database on a stopped server, so the
+    it once production runs dev's version; a scheduled job in the cloud stops it every night at a fixed hour (the
+    platform IaC's nightly-stop module: GitHub's cron runs hours late), and a person starts it for a test with the
+    cloud CLI (the `flow-dev-database` skill). The deployer and that job may start and stop that one server, nothing
+    more. Production never stops. A new project's dev ships parked the same way: the template's `dev-database`
+    composite for its release (its `docs/backend.md`), never a copy of it, and the nightly-stop module. Terraform can't refresh a database on a stopped server, so the
     platform's dev plans and applies start the project's servers first.
 
 ## More detail
