@@ -72,5 +72,16 @@ Each step has a criterion the agent can check: "the loop is red on this bug", "e
   `source-path`, `source-commit`): `meta-skill-updates` compares against them.
 - Before calling a rule done, check it against the real code of the repos it covers: versions, folder names, APIs.
 
-**Done when** the type fits the table, every pointer says when, nothing in it is said elsewhere, and nothing
-contradicts a rule.
+## 8. Prove it with an eval
+
+- A change to how a skill, agent or prompt behaves is proven with an eval case
+  (`plugins/<plugin>/evals/<skill or agent>/<case>/`), written before the change and run with `scripts/eval.mjs`
+  (README › Change something). A change that doesn't come out `better` isn't made; its case stays, as a guard.
+- Every run costs money on the owner's account (about $0.50 a case and run with a skill loaded, more for long
+  tasks). Before one, say how many cases, runs and arms, and the estimate, and wait for the owner's OK. A session
+  nobody answers runs none, and a run that would cost more than said stops and asks again.
+- Before trusting a score, read one answer: the skill or agent was used. An eval that never loaded it scores the
+  model's memory, the same on both arms.
+
+**Done when** the type fits the table, every pointer says when, nothing in it is said elsewhere, nothing
+contradicts a rule, and a change of behaviour has its eval come out `better`.

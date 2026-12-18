@@ -116,7 +116,7 @@ git commit -am "feat(skills): …" && git push
 
 A change to how a skill or agent behaves is measured with its eval cases (`plugins/<plugin>/evals/<skill or
 agent>/<case>/`: a `prompt.md` and LLM graders). Write the case first, then compare `main` with your working tree,
-on your own Claude account (about $0.30 a run of a case):
+on your own Claude account (about $0.50 a case and run with a skill loaded; Claude asks before it spends):
 
 ```bash
 node scripts/eval.mjs core --runs 2          # --case <glob>, --base <ref>, --band 0.1, --max-cost-usd 3
