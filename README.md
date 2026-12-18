@@ -224,9 +224,9 @@ isn't supported yet: use `install.sh`.** What that route still lacks:
 
 ## Updates
 
-Automatic. At the start of a session `scripts/update.sh` pulls `main` in the background, at most every 6 hours
-(`CLAUDE_CONFIG_UPDATE_HOURS` to change it), and re-runs `install.sh --quiet` so new skills get linked and
-removed ones unlinked. A clone with local changes, or on a branch other than `main`, is never pulled. Links that
+Automatic. Every session start runs `scripts/update.sh`, which looks for a new commit on `main` in the background
+and, when there is one, pulls it and re-runs `install.sh --quiet` so new skills get linked and removed ones
+unlinked (`CLAUDE_CONFIG_UPDATE_HOURS=<n>` waits n hours between pulls instead). A clone with local changes, or on a branch other than `main`, is never pulled. Links that
 dangle (a pull by hand without `install.sh`) are relinked at the next session start, whatever the interval.
 Each session start shows, once, the subjects of the commits since the last one (up to ten): pulled, or made in
 this clone by another session. A pull lands after its session has loaded the old files, so the next one shows it.
@@ -245,7 +245,7 @@ node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs   # the hooks and in
 git commit -am "feat(skills): …" && git push
 ```
 
-Everyone else gets it within a few hours. Friends who want their own changes: fork the repo and clone the fork.
+Everyone else gets it at their next session start. Friends who want their own changes: fork the repo and clone the fork.
 
 ### Add an MCP server
 

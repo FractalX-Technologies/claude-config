@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart hook (registered by install.sh): keeps this clone current for everyone who installed it.
-# Pulls at most once every CLAUDE_CONFIG_UPDATE_HOURS (default 6), in the background so a session never waits on
-# the network, then re-runs install.sh so new skills get linked. A clone with local edits or off `main` is left
+# Looks for a new commit at every session start (CLAUDE_CONFIG_UPDATE_HOURS=<n> to wait n hours between pulls), in
+# the background so a session never waits on the network, then re-runs install.sh so new skills get linked. A clone with local edits or off `main` is left
 # alone: that is the maintainer working, and a pull there would fight them.
 # Links that dangle (a pull by hand, an install that failed) mean no rules and no guards: those are relinked at
 # once, whatever the interval.
@@ -35,15 +35,17 @@ $list" '{systemMessage: $m}'
   printf '%s\n' "$head" > "$taken" && mv "$taken" "$seen"
 fi
 
-minutes=$(( ${CLAUDE_CONFIG_UPDATE_HOURS:-6} * 60 ))
+minutes=$(( ${CLAUDE_CONFIG_UPDATE_HOURS:-0} * 60 ))
 due=1
-if [ -f "$stamp" ] && [ -z "$(find "$stamp" -mmin "+$minutes" 2>/dev/null)" ]; then due=0; fi
+# find rounds ages to whole minutes, so 0 is decided here: every session start is due.
+if [ "$minutes" -gt 0 ] && [ -f "$stamp" ] && [ -z "$(find "$stamp" -mmin "+$minutes" 2>/dev/null)" ]; then due=0; fi
 claude="${CLAUDE_HOME:-$HOME/.claude}"
 linked=1
 if [ ! -e "$claude/hooks/hooks.json" ] || [ ! -e "$claude/CLAUDE.md" ]; then linked=0; fi
 [ "$due" = 1 ] || [ "$linked" = 0 ] || exit 0
 [ "$due" = 0 ] || touch "$stamp"
 
+# Sessions that start together each try: git lets one pull, and only a pull that moved HEAD re-runs install.sh.
 (
   cd "$kit" || exit 0
   [ "$linked" = 1 ] || "$kit/install.sh" --quiet

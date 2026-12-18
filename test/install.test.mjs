@@ -724,20 +724,33 @@ test('update relinks at once when the installed links dangle, without waiting fo
   assert.deepEqual(importsOf(h), [...instructionsOf(friend), '~/.claude/personal.md']);
 });
 
-test('update waits for its interval and never pulls over local edits', async () => {
+// Every developer should run the newest rules: by default each session start looks for a new commit.
+test('update looks for a new commit at every session start by default', async () => {
   const { friend, h, push } = published();
   push('first');
   update(friend, h);
   assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/first'))));
 
-  push('too-soon');
+  push('right-after');
   update(friend, h);
+  assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/right-after'))), 'the next session start did not pull');
+});
+
+test('update waits for its interval when one is set, and never pulls over local edits', async () => {
+  const { friend, h, push } = published();
+  const hourly = { CLAUDE_CONFIG_UPDATE_HOURS: '6' };
+  push('first');
+  update(friend, h, hourly);
+  assert.ok(await eventually(() => existsSync(path.join(h, '.claude/skills/first'))));
+
+  push('too-soon');
+  update(friend, h, hourly);
   await new Promise((r) => setTimeout(r, 1500));
   assert.ok(!existsSync(path.join(friend, CORE, 'skills/too-soon')), 'pulled again inside the interval');
 
   rmSync(path.join(friend, '.git/claude-config-last-update'));
   writeFileSync(path.join(friend, 'README.md'), 'a local edit\n');
-  update(friend, h);
+  update(friend, h, hourly);
   await new Promise((r) => setTimeout(r, 1500));
   assert.ok(!existsSync(path.join(friend, CORE, 'skills/too-soon')), 'pulled over a local edit');
   assert.equal(readFileSync(path.join(friend, 'README.md'), 'utf8'), 'a local edit\n');
