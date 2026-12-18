@@ -1,4 +1,4 @@
-# Handoff — 2026-12-18 — kit reorganised, factory phase 1 shipped; phases 2–4 planned
+# Handoff — 2026-12-18 — kit reorganised, factory phase 1 and two of phase 2 shipped; the rest planned
 
 ## Goal
 
@@ -19,7 +19,7 @@
 
 ## Current state
 
-- Suite `node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs`: 198/198 at `daebe92`. CI green on macOS and
+- Suite `node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs`: 202/202 at `c5ab07c`. CI green on macOS and
   Linux for every commit of the session.
 - Every new test was seen red before its change, and each new script was mutated on purpose to see its test fail.
 - Not run: any factory stage against real GitHub. The tests use stand-in `gh` and `claude`. Proving it needs a
@@ -45,6 +45,8 @@
 - `cfa3590` feat(factory): refusal loops
 - `db1577b` feat(factory): `factory-scope`
 - `daebe92` feat(factory): back-pressure (`max-waiting`)
+- `866e17f` feat(factory): `surfaces.json` picks the review stage's subagents
+- `c5ab07c` test(docs): `test/links.test.mjs`; the one broken link (an unlinked LICENSE in `mobile-app-ui-design`) fixed
 - Outside git: `install.sh --stacks all,lab` ran on this Mac (`~/.claude/claude-config.json` holds `["all","lab"]`).
 - The owner ran three scripts for the guarded files: the lab manifest and marketplace, `test-files.mjs`, and the
   workflow's `max-waiting`.
@@ -61,13 +63,15 @@
 
 ## Next steps
 
-1. Phase 2, first item: `plugins/factory/surfaces.json` and the review stage naming the `review-*` agents it covers
-   (`tasks/todo.md` › Phase 2). Test first in `test/factory.test.mjs` (`lab()` needs a `gh pr diff` stand-in).
-2. Then `test/links.test.mjs`, then the `review-code` tells.
-3. Phases 3 and 4 in `tasks/todo.md` order. The eval runner needs a spike first: does sign-in survive a temporary
+1. Phase 2, last item: the comment tells in `plugins/core/agents/review-code.md` (`tasks/todo.md` › Phase 2). Its
+   proof is an eval case, which phase 3 builds: either do the eval layout first, or ship it with a waiver in
+   `tasks/waivers.md`.
+2. Phases 3 and 4 in `tasks/todo.md` order. The eval runner needs a spike first: does sign-in survive a temporary
    `CLAUDE_CONFIG_DIR`?
+3. `mobile-app-ui-design` was copied with no `source` and no LICENSE file: `meta-skill-updates` lists it as
+   `unknown`. Find its upstream to record it.
 4. Skills: `meta-writing` for any skill, agent or prompt text; `flow-refactor` if a change is structural only.
 5. Blocked on the owner:
-   - When to start phase 2.
    - Whether a factory issue held by back-pressure should go to a board column other than `Blocked`.
    - Whether to fix the other repos and APL (end of `tasks/todo.md`).
+   - A real factory run on a small issue, to see `Proof: FACTORY_PROOF: …` in QA's comment.
