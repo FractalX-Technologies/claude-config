@@ -26,3 +26,14 @@ jobs:
         run: for f in install.sh scripts/*.sh plugins/*/*.sh plugins/*/bin/* plugins/*/hooks/*.sh plugins/*/hooks/lib/*.sh plugins/*/skills/*/*.sh; do bash -n "$f"; done
       - name: Hooks and installer tests
         run: node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs
+      # A flaky installer test on macOS (tasks/todo.md): what the kit held after the failure, and whether the
+      # installer tests pass alone, with no other test file running beside them.
+      - name: Show the kit after a failure
+        if: failure()
+        run: |
+          git status --porcelain --ignored -- plugins | head -50
+          ls -al plugins/core/skills
+          for s in plugins/core/skills/*/; do [ -f "$s/SKILL.md" ] || echo "no SKILL.md in $s"; done
+      - name: Installer tests alone, after a failure
+        if: failure()
+        run: node --test --test-concurrency=1 test/install.test.mjs
