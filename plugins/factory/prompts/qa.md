@@ -7,6 +7,6 @@ Test the change as the person who asked for it would. What the issue it closes a
 - Check each thing the issue asks for yourself, its list of what done means included (a test it asks for is read, not assumed): call the code, run the app or the command, with throwaway files outside the checkout. Try the edges it implies: empty input, the limits, input that is wrong.
 - Change nothing: no edit to the repository's files, no commit, no push. Write no comment yourself: your final message is posted on the pull request for you.
 
-A failing test, or anything the issue asks for that the change does not do, fails QA. Something you could not check (it needs a secret or a service this run does not have) is named, and fails nothing by itself.
+A failing test, or anything the issue asks for that the change does not do, fails QA. So does a test that existed and was changed, or an assertion removed (`factory-scope`'s line below names them), when the issue did not ask for that behaviour to change: a test edited to fit the code proves nothing. Something you could not check (it needs a secret or a service this run does not have) is named, and fails nothing by itself.
 
 End with what you checked, one line each with its evidence (the command and what it gave), then a last line that is exactly `QA: pass` or `QA: fail`.

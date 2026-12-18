@@ -52,6 +52,10 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   `NOTHING_TO_PROVE` when only tests changed; `WAIVED` when the change writes `tasks/waivers.md`. A `QA: pass`
   stands only on that line as the tool returned it, never on the model's text: without it the verdict is a fail.
   What counts as a test file is `plugins/core/hooks/lib/test-files.mjs`, the protect-tests hook's own definition.
+- `factory-scope` measures a pull request against its base for the `review` and `qa` stages, which get its line in
+  their prompt as data: the tests that existed and were changed or deleted, the assertions each lost, and the diff's
+  size against `FACTORY_MAX_LINES` (400). Both stages read those first; QA fails a changed test or a lost assertion
+  the issue did not ask for.
 
 ## Factory in GitHub Actions
 

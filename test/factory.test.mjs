@@ -780,8 +780,7 @@ const SLUG_TEST = "import { test } from 'node:test';\nimport assert from 'node:a
 const SLUG_OLD = "export const slug = (s) => s.toLowerCase().replace(/\\s+/g, '-');\n";
 const SLUG_NEW = "export const slug = (s) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, '-');\n";
 
-function branch(baseFiles, changeFiles) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-prove-'));
+function branch(baseFiles, changeFiles, dir = mkdtempSync(path.join(os.tmpdir(), 'factory-prove-'))) {
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...a], { cwd: dir, encoding: 'utf8' });
   const put = (files) => {
     for (const [rel, text] of Object.entries(files)) {
@@ -882,4 +881,37 @@ test('refusals that differ, or repeat fewer times than the limit, are no loop', 
   const two = lab({ result: [...refused(WALL, 'a'), ...refused(WALL, 'b'), RESULT] });
   assert.equal(two.run(RUN, ['issue', '12'], { FACTORY_REFUSAL_REPEATS: '2' }).status, 0);
   assert.match(readFileSync(path.join(two.dir, 'out/issue-12.md'), 'utf8'), /### Loops\n- 2× /);
+});
+
+// ── factory-scope ────────────────────────────────────────────────────────────────────────────────────────────
+// What a reviewer should look at first: a test that existed and was changed, an assertion gone, a diff too big.
+const SCOPE = path.join(KIT, 'plugins/factory/bin/factory-scope');
+const scope = (b, env = {}) => spawnSync(SCOPE, ['--base', 'main'], { cwd: b.dir, encoding: 'utf8', env: { ...process.env, ...env } });
+const TWO_ASSERTS = SLUG_TEST.replace("));\n", "));\ntest('spaces go', () => assert.equal(slug('a b'), 'a-b'));\n");
+
+test('factory-scope names an existing test that was changed and how many assertions it lost', () => {
+  const b = branch({ 'slug.mjs': SLUG_OLD, 'test/slug.test.mjs': TWO_ASSERTS }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST });
+  const r = scope(b);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout.trim(), /^FACTORY_SCOPE: tests_changed=test\/slug\.test\.mjs assertions_removed=test\/slug\.test\.mjs:1 lines=\+\d+\/-\d+ over_limit=false$/);
+});
+
+test('factory-scope counts a new test as no change to an existing one, and says when the diff is over the limit', () => {
+  const fresh = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST });
+  assert.match(scope(fresh).stdout, /^FACTORY_SCOPE: tests_changed= assertions_removed= lines=\+\d+\/-1 over_limit=false$/m);
+  const big = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'data.txt': 'x\n'.repeat(500) });
+  assert.match(scope(big).stdout, /over_limit=true$/m);
+  assert.match(scope(big, { FACTORY_MAX_LINES: '1000' }).stdout, /over_limit=false$/m);
+});
+
+test('the review and qa stages hand factory-scope\'s line to the model as data, and qa fails what the issue did not ask', () => {
+  for (const stage of ['review', 'qa']) {
+    const l = lab({ prs: qaPr(), result: proved('QA: pass') });
+    branch({ 'slug.mjs': SLUG_OLD, 'test/slug.test.mjs': TWO_ASSERTS }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST }, path.join(l.dir, 'work'));
+    assert.equal(l.run(RUN, [stage, '18']).status, 0);
+    assert.match(l.prompt(), /FACTORY_SCOPE: tests_changed=test\/slug\.test\.mjs assertions_removed=test\/slug\.test\.mjs:1 /, stage);
+  }
+  const qa = lab({ prs: qaPr(), result: proved('QA: pass') });
+  qa.run(RUN, ['qa', '18']);
+  assert.match(qa.prompt(), /assertion removed/i);
 });

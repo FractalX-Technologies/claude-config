@@ -75,12 +75,8 @@ fi
 # A failed QA is a review, which starts the respond stage, whose end starts QA again: after FACTORY_QA_ROUNDS
 # failures since the last pass the fixes are not converging, and a person has to look.
 if [ "$stage" = qa ]; then
-  pr=$(gh pr view "$number" --json baseRefName,headRefOid,reviews,comments)
+  pr=$(gh pr view "$number" --json headRefOid,reviews,comments)
   head=$(jq -r '.headRefOid' <<< "$pr")
-  # factory-prove puts the code back as it was where the branch left its base.
-  base=$(jq -r '.baseRefName' <<< "$pr")
-  git fetch -q origin "$base" > /dev/null 2>&1 || true
-  export FACTORY_BASE="origin/$base"
   failed=$(jq '[(.reviews[] | select(.body | contains("<!-- factory:qa fail")) | {at: .submittedAt, qa: "fail"}),
       (.comments[] | select(.body | contains("<!-- factory:qa pass")) | {at: .createdAt, qa: "pass"})]
     | sort_by(.at) | map(.qa) | reverse | (index("pass") // length)' <<< "$pr")
@@ -92,6 +88,20 @@ if [ "$stage" = qa ]; then
     echo "QA failed $failed times in a row on pull request #$number: stopped for a person."
     exit 0
   fi
+fi
+
+# Review and QA judge a change against where it left its base: factory-prove puts the code back as it was there,
+# and factory-scope's measure of the change reaches the model as data, before it reads a line of the diff.
+if [ "$stage" = review ] || [ "$stage" = qa ]; then
+  # A base GitHub did not name leaves both tools saying so in their own line, rather than stopping the run.
+  base=$(gh pr view "$number" --json baseRefName 2> /dev/null | jq -r '.baseRefName // empty' 2> /dev/null || true)
+  if [ -n "$base" ]; then
+    git fetch -q origin "$base" > /dev/null 2>&1 || true
+    FACTORY_BASE="origin/$base"
+    if ! git rev-parse -q --verify "$FACTORY_BASE" > /dev/null 2>&1 && git rev-parse -q --verify "$base" > /dev/null 2>&1; then FACTORY_BASE=$base; fi
+    export FACTORY_BASE
+  fi
+  prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$("$here/bin/factory-scope" 2> /dev/null || echo 'FACTORY_SCOPE: unknown')\`"
 fi
 
 # The factory's own commands (factory-wait-ci) are the run's to call.

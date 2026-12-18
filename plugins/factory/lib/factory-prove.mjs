@@ -7,7 +7,7 @@
 // Last line: FACTORY_PROOF: status=PROVEN | NOTHING_TO_PROVE | WAIVED | NOT_GREEN | NOT_RED | NOT_PROVEN | MISCONFIGURED
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import { TEST_FILE } from '../../core/hooks/lib/test-files.mjs';
+import { changesSince, git, lines } from './git.mjs';
 
 // What a test run prints when the code under test did not build or load, per stack. Such a red is not a proof.
 const LOAD_ERROR = new RegExp([
@@ -45,19 +45,13 @@ function verdict(status, detail = '') {
   process.exit({ PROVEN: 0, NOTHING_TO_PROVE: 0, WAIVED: 0, MISCONFIGURED: 2 }[status] ?? 1);
 }
 
-const git = (...a) => spawnSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const lines = (s) => s.split('\n').filter(Boolean);
-
 if (git('rev-parse', '--git-dir').status !== 0) verdict('MISCONFIGURED', 'reason=not-a-git-repository');
-const mb = git('merge-base', base, 'HEAD');
-if (mb.status !== 0) verdict('MISCONFIGURED', `reason=no-merge-base base=${base}`);
-const from = mb.stdout.trim();
+const since = changesSince(base);
+if (!since) verdict('MISCONFIGURED', `reason=no-merge-base base=${base}`);
+const { from, changed, tests, code } = since;
 // Untracked files (build output) stay; a tracked change would be lost when the code is put back.
 if (git('status', '--porcelain', '--untracked-files=no').stdout.trim()) verdict('MISCONFIGURED', 'reason=working-tree-not-clean');
 
-const changed = lines(git('diff', '--name-only', '--no-renames', from, 'HEAD').stdout);
-const tests = changed.filter((f) => TEST_FILE.test(f));
-const code = changed.filter((f) => !TEST_FILE.test(f));
 if (!code.length) verdict('NOTHING_TO_PROVE', 'reason=no-code-change');
 if (!tests.length) {
   // The rules' way out for what can't be tested is a waiver, and a waiver is a file the change writes.

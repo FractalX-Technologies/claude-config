@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# On the run's PATH; the measure itself is lib/factory-scope.mjs (usage there).
+exec node "$(cd "$(dirname "$0")/.." && pwd -P)/lib/factory-scope.mjs" "$@"
