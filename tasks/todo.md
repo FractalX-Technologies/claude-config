@@ -58,3 +58,12 @@ to the owner as a script to run.
   pointers); `.claude/settings.local.json` allows `git stash *`; 7 handoffs in `tasks/`; `docs/desing-system-claude/`
   duplicates the design system.
 - Orca profiles keep stale unused copies of `personal.md`; profile `1856…` lacks the kit's MCP servers.
+
+## Flaky test (fix or delete by 2026-12-25, `testing.md` › Definition of done)
+
+- [ ] `test/install.test.mjs` "a factory install replaces the settings it finds…": on macOS CI for `4e10a17` the
+  second `factory()` install printed `unlinked skill flow-docs`, so `links()` didn't see
+  `plugins/core/skills/flow-docs/SKILL.md` for a moment; `9efc0a6`, with the same code, passed on both platforms.
+  Suspected: another test file running in parallel touches the real kit. Find it with
+  `node --test --test-concurrency=1` vs the default, or by watching the file during the suite.
+
