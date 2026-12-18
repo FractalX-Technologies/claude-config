@@ -24,6 +24,21 @@ mkdir -p "$out"
 transcript="$out/$stage-$number.jsonl"
 summary="$out/$stage-$number.md"
 
+# Back-pressure: a pull request QA passed is ready, not a draft, and waits for a person. Past FACTORY_MAX_WAITING
+# of them a new one only adds to a pile nobody is reading, so an issue run starts nothing and says why. The stages
+# that empty the pile (respond, qa, update) always run. Without FACTORY_APP_SLUG the app's pull requests can't be told.
+if [ "$stage" = issue ] && [ -n "${FACTORY_APP_SLUG:-}" ]; then
+  limit=${FACTORY_MAX_WAITING:-3}
+  ready=$(gh pr list --app "$FACTORY_APP_SLUG" --state open --limit 100 --json number,isDraft | jq '[.[] | select(.isDraft | not)] | length')
+  if [ "$ready" -ge "$limit" ]; then
+    printf '%s pull requests of this factory wait for a review (the limit is %s), so this issue was not started: review or close one of them, then label the issue again.\n' \
+      "$ready" "$limit" > "$out/$stage-$number.waiting.md"
+    gh issue comment "$number" --body-file "$out/$stage-$number.waiting.md" > /dev/null
+    echo "$ready pull requests wait for a person (limit $limit): issue #$number not started."
+    exit 0
+  fi
+fi
+
 # A person's text goes in after the placeholders are filled, and only ever as data: jq builds the quote, so
 # nothing in a title or a body is expanded by the shell or taken for a placeholder.
 prompt=$(<"$here/prompts/$stage.md")

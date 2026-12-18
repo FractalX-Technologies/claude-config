@@ -93,7 +93,10 @@ jobs:
   `claude-code-oauth-token` (`claude setup-token`, tied to one person's subscription). The commands the model runs
   don't see it (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`).
 - **The profile** is installed into the runner's own `~/.claude`, at `kit-ref` (`main`, or a commit to pin it).
-  `stacks`, `model`, `budget-usd` and `claude-code-version` are inputs.
+  `stacks`, `model`, `budget-usd`, `max-waiting` and `claude-code-version` are inputs.
+- **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (3)
+  of the app's pull requests wait, an `issue` run starts no model: it comments why on the issue, to be labelled
+  again once one is reviewed. The stages that empty the pile (`respond`, `qa`, `update`) always run.
 - **Board** (`board: <project number>`, on the `issue`, `respond` and `qa` jobs): a card follows its issue
   (`plugins/factory/move-cards.sh`). `In progress` while an issue or respond run works, `Blocked` when an issue run
   opened no pull request, `Ready for QA` when a respond run ends, then `Ready for HR` (human review) when QA passes,

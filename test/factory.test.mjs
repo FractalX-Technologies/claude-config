@@ -915,3 +915,49 @@ test('the review and qa stages hand factory-scope\'s line to the model as data, 
   qa.run(RUN, ['qa', '18']);
   assert.match(qa.prompt(), /assertion removed/i);
 });
+
+// ── back-pressure ────────────────────────────────────────────────────────────────────────────────────────────
+// A pull request QA passed is ready, not a draft, and waits for a person. Past FACTORY_MAX_WAITING of them, an
+// issue run would only add to a pile nobody is reading: it starts nothing and says why.
+const waiting = (l, drafts, ready) => writeFileSync(path.join(l.dir, 'prs.json'), JSON.stringify([
+  ...Array.from({ length: drafts }, (_, i) => ({ number: 100 + i, isDraft: true })),
+  ...Array.from({ length: ready }, (_, i) => ({ number: 200 + i, isDraft: false })),
+]));
+const SLUG = { FACTORY_APP_SLUG: 'factory-bot' };
+
+test('an issue run starts nothing while three of the app\'s pull requests wait for a person, and says so on the issue', () => {
+  const l = lab();
+  waiting(l, 5, 3);
+  const r = l.run(RUN, ['issue', '12'], SLUG);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(path.join(l.dir, 'claude-args.json')), 'the model was started');
+  assert.ok(l.gh().some((call) => call === 'pr list --app factory-bot --state open --limit 100 --json number,isDraft'), l.gh().join('\n'));
+  assert.ok(l.gh().some((call) => /^issue comment 12 --body-file /.test(call)), l.gh().join('\n'));
+  assert.match(readFileSync(path.join(l.dir, 'out/issue-12.waiting.md'), 'utf8'), /3 pull requests .*wait for a review/);
+});
+
+test('below the limit, on the stages that empty the pile, or with no app named, the run starts', () => {
+  const two = lab();
+  waiting(two, 9, 2);
+  assert.equal(two.run(RUN, ['issue', '12'], SLUG).status, 0);
+  assert.ok(existsSync(path.join(two.dir, 'claude-args.json')), 'two waiting stopped the run');
+  const raised = lab();
+  waiting(raised, 0, 3);
+  assert.equal(raised.run(RUN, ['issue', '12'], { ...SLUG, FACTORY_MAX_WAITING: '5' }).status, 0);
+  assert.ok(existsSync(path.join(raised.dir, 'claude-args.json')));
+  const respond = lab();
+  waiting(respond, 0, 6);
+  assert.equal(respond.run(RUN, ['respond', '31'], SLUG).status, 0);
+  assert.ok(existsSync(path.join(respond.dir, 'claude-args.json')), 'respond empties the pile, it must run');
+  const unnamed = lab();
+  waiting(unnamed, 0, 6);
+  assert.equal(unnamed.run(RUN, ['issue', '12']).status, 0);
+  assert.ok(existsSync(path.join(unnamed.dir, 'claude-args.json')));
+});
+
+test('the workflow tells run.sh the app and the limit, so back-pressure is on wherever the factory runs', () => {
+  const yaml = readFileSync(WORKFLOW, 'utf8');
+  assert.match(yaml, /\n {6}max-waiting:\n {8}description: [^\n]+\n {8}type: string\n {8}default: "3"\n/);
+  assert.match(yaml, /\n {10}FACTORY_APP_SLUG: \$\{\{ steps\.app\.outputs\.app-slug \}\}\n/);
+  assert.match(yaml, /\n {10}FACTORY_MAX_WAITING: \$\{\{ inputs\.max-waiting \}\}\n/);
+});

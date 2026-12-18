@@ -41,6 +41,10 @@ on:
         description: The most one run may spend
         type: string
         default: "2"
+      max-waiting:
+        description: An issue run starts nothing while this many of the app's pull requests wait for a person
+        type: string
+        default: "3"
       board:
         description: Number of the owner's project whose Status follows the issue; 0 for none
         type: number
@@ -258,6 +262,8 @@ jobs:
           DISABLE_AUTOUPDATER: "1"
           FACTORY_MODEL: ${{ inputs.model }}
           FACTORY_BUDGET_USD: ${{ inputs.budget-usd }}
+          FACTORY_APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          FACTORY_MAX_WAITING: ${{ inputs.max-waiting }}
           FACTORY_OUT: ${{ runner.temp }}/factory
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then unset ANTHROPIC_API_KEY; fi
