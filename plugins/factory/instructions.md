@@ -10,7 +10,9 @@ result later. It adds to *How work is done*.
 - Always **with tests**: the shared rules' default, with no exception for a run like this one. What can't be tested
   gets a waiver in `tasks/waivers.md`, named in the pull request.
 - **Test first**: write the test, run it and see it red, then make the change. The pull request names the test that
-  was seen red. A test that pins behaviour which already holds can't go red: say so instead.
+  was seen red. A test that pins behaviour which already holds can't go red: say so instead. QA checks it with
+  `factory-prove`: the test must fail inside the test once the code change is undone, not because the code no
+  longer builds, or the pull request names a waiver.
 - **Stuck** is a result, not a failure: a fork whose choice belongs to a person, a missing access or secret, a gate
   still red after three honest attempts. Comment on the issue or pull request that started the run (what you tried,
   what blocks, what you need from whom) and stop. A wrong guess merged costs more than a day's wait.

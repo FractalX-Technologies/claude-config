@@ -37,6 +37,7 @@ function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = []
 const fs = require('fs');
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-args.json'))}, JSON.stringify(process.argv.slice(2)));
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-path'))}, process.env.PATH);
+fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-env'))}, Object.entries(process.env).map(([k, v]) => k + '=' + v).join('\\n'));
 console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'npm test' } }] } }));
 for (const line of ${JSON.stringify([].concat(result).map((r) => JSON.stringify(r)))}) console.log(line);
 process.exit(${exit});
@@ -569,11 +570,18 @@ test('the workflow hands the comment to the stage and checks out the default bra
 const ISSUE_12 = 'https://github.com/acme/widgets/issues/12';
 const qaPr = (extra = {}) => ({ 18: [{ headRefOid: 'abc123', closingIssuesReferences: [{ url: ISSUE_12 }], ...extra }] });
 const qaSays = (text, extra = {}) => ({ ...RESULT, result: text, ...extra });
+// factory-prove as the transcript shows it: the command the model ran, and what the tool gave back to it.
+const ran = (command, output, id = 'toolu_prove') => [
+  { type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } },
+  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: output }] } },
+];
+const PROVEN = 'FACTORY_PROOF: status=PROVEN red_exit=1 tests=test/slug.test.mjs command="npm test"';
+const proved = (text) => [...ran('factory-prove -- npm test', `ok 1\n${PROVEN}`), qaSays(text)];
 const verdict = (l) => (existsSync(path.join(l.dir, 'out/qa-18.verdict')) ? readFileSync(path.join(l.dir, 'out/qa-18.verdict'), 'utf8').trim() : '');
 const posted = (l, name) => (existsSync(path.join(l.dir, name)) ? readFileSync(path.join(l.dir, name), 'utf8') : '');
 
 test('the qa stage tests the pull request against what its issue asks, and may change nothing', () => {
-  const l = lab({ prs: qaPr(), result: qaSays('All good.\n\nQA: pass') });
+  const l = lab({ prs: qaPr(), result: proved('All good.\n\nQA: pass') });
   const r = l.run(RUN, ['qa', '18']);
   assert.equal(r.status, 0, r.stderr);
   const prompt = l.prompt();
@@ -589,13 +597,40 @@ test('the qa stage tests the pull request against what its issue asks, and may c
 });
 
 test('a qa run that passes says so on the pull request, and leaves marking it ready to the workflow', () => {
-  const l = lab({ prs: qaPr(), result: qaSays('- `npm test`: 19 pass\n\nQA: pass\n') });
+  const l = lab({ prs: qaPr(), result: proved('- `npm test`: 19 pass\n\nQA: pass\n') });
   assert.equal(l.run(RUN, ['qa', '18']).status, 0);
   assert.equal(verdict(l), 'pass');
   assert.match(posted(l, 'comment.md'), /19 pass/);
   assert.match(posted(l, 'comment.md'), /<!-- factory:qa pass abc123 -->/);
   // Marking a draft ready takes write access to the code, which a qa run's token never has.
   assert.ok(!l.gh().some((call) => call.startsWith('pr ready') || call.startsWith('pr review')), l.gh().join('\n'));
+});
+
+test('a qa pass stands only on factory-prove\'s own answer, and the proof is posted with it', () => {
+  const ok = lab({ prs: qaPr(), result: proved('QA: pass') });
+  assert.equal(ok.run(RUN, ['qa', '18']).status, 0);
+  assert.equal(verdict(ok), 'pass');
+  assert.match(posted(ok, 'comment.md'), /Proof: `FACTORY_PROOF: status=PROVEN/);
+
+  // No proof run, a proof that failed, and a model that printed the line itself: each is a failed QA, as a review.
+  for (const result of [
+    [qaSays('All tests pass, I saw the test red.\n\nQA: pass')],
+    [...ran('factory-prove -- npm test', 'FACTORY_PROOF: status=NOT_PROVEN reason=red-not-in-test saw="SyntaxError"'), qaSays('QA: pass')],
+    [...ran(`echo '${PROVEN}'`, PROVEN), qaSays('QA: pass')],
+  ]) {
+    const l = lab({ prs: qaPr(), result });
+    assert.equal(l.run(RUN, ['qa', '18']).status, 0);
+    assert.equal(verdict(l), 'fail', JSON.stringify(result));
+    assert.match(posted(l, 'review.md'), /QA cannot pass without a proof/);
+    assert.match(posted(l, 'review.md'), /<!-- factory:qa fail abc123 -->/);
+  }
+});
+
+test('the qa stage tells factory-prove the base of the pull request, and its prompt asks for the proof', () => {
+  const l = lab({ prs: qaPr({ baseRefName: 'develop' }), result: proved('QA: pass') });
+  assert.equal(l.run(RUN, ['qa', '18'], {}).status, 0);
+  assert.match(readFileSync(path.join(l.dir, 'claude-env'), 'utf8'), /^FACTORY_BASE=origin\/develop$/m);
+  assert.match(l.prompt(), /factory-prove/);
 });
 
 test('a qa run that fails posts what failed as a review, which the respond stage answers', () => {
@@ -628,7 +663,7 @@ test('qa stops for a person after three failures in a row, and a pass starts the
   assert.equal(verdict(stuck), 'stopped');
   assert.match(posted(stuck, 'comment.md'), /3 times in a row/);
   assert.ok(!stuck.gh().some((call) => call.startsWith('pr review')), 'a review would start the respond stage once more');
-  const fresh = lab({ prs: qaPr({ reviews: [fail('11'), fail('12'), fail('14'), fail('16')], comments: [pass('13')] }), result: qaSays('QA: pass') });
+  const fresh = lab({ prs: qaPr({ reviews: [fail('11'), fail('12'), fail('14'), fail('16')], comments: [pass('13')] }), result: proved('QA: pass') });
   assert.equal(fresh.run(RUN, ['qa', '18']).status, 0);
   assert.ok(existsSync(path.join(fresh.dir, 'claude-args.json')), 'two failures since the last pass are not three');
 });
@@ -735,4 +770,85 @@ test('the respond stage answers a comment on a line in its thread, briefly, and 
   assert.match(prompt, /without `--resolve`/);
   assert.match(prompt, /stays open/);
   assert.match(prompt, /short/);
+});
+
+// ── factory-prove ────────────────────────────────────────────────────────────────────────────────────
+// A repository with a base commit on `main` and a branch that changes it: the shape QA finds a pull request in.
+const PROVE = path.join(KIT, 'plugins/factory/bin/factory-prove');
+const SLUG_TEST = "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { slug } from '../slug.mjs';\n" +
+  "test('accents go', () => assert.equal(slug('Cr\\u00e8me Br\\u00fbl\\u00e9e'), 'creme-brulee'));\n";
+const SLUG_OLD = "export const slug = (s) => s.toLowerCase().replace(/\\s+/g, '-');\n";
+const SLUG_NEW = "export const slug = (s) => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, '-');\n";
+
+function branch(baseFiles, changeFiles) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-prove-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...a], { cwd: dir, encoding: 'utf8' });
+  const put = (files) => {
+    for (const [rel, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      writeFileSync(path.join(dir, rel), text);
+    }
+    git('add', '-A');
+  };
+  git('init', '-q', '-b', 'main');
+  put({ 'package.json': '{"type":"module"}\n', ...baseFiles });
+  git('commit', '-qm', 'base');
+  git('switch', '-qc', 'fix');
+  put(changeFiles);
+  git('commit', '-qm', 'change');
+  // The test runner tells a nested `node --test` to report to it instead of failing: not what a real run sees.
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const prove = (...flags) => spawnSync(PROVE, ['--base', 'main', ...flags, '--', 'node --test test/*.test.mjs'], { cwd: dir, encoding: 'utf8', env });
+  const last = (r) => r.stdout.trim().split('\n').pop();
+  return { dir, git, prove, last };
+}
+
+test('factory-prove proves a test that fails inside the test without the change, and puts the branch back as it was', () => {
+  const b = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST });
+  const r = b.prove();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(b.last(r), /^FACTORY_PROOF: status=PROVEN red_exit=1 tests=test\/slug\.test\.mjs /);
+  assert.equal(b.git('status', '--porcelain', '--untracked-files=no'), '');
+  assert.equal(readFileSync(path.join(b.dir, 'slug.mjs'), 'utf8'), SLUG_NEW);
+});
+
+// The gap of a plain "red without the fix": a test that imports what only the change adds is red for any code.
+test('factory-prove does not count a red that comes from code that no longer loads', () => {
+  const b = branch({ 'other.mjs': 'export const x = 1;\n' }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST });
+  const r = b.prove();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(b.last(r), /^FACTORY_PROOF: status=NOT_PROVEN reason=red-not-in-test /);
+  assert.ok(existsSync(path.join(b.dir, 'slug.mjs')), 'a file the change added was not put back');
+});
+
+test('factory-prove says when the test passes without the change, or fails with it', () => {
+  const holds = branch({ 'slug.mjs': SLUG_NEW }, { 'slug.mjs': SLUG_NEW + '// why: kept\n', 'test/slug.test.mjs': SLUG_TEST });
+  assert.match(holds.last(holds.prove()), /^FACTORY_PROOF: status=NOT_RED /);
+  const broken = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_OLD + '// no fix\n', 'test/slug.test.mjs': SLUG_TEST });
+  const r = broken.prove();
+  assert.equal(r.status, 1);
+  assert.match(broken.last(r), /^FACTORY_PROOF: status=NOT_GREEN /);
+});
+
+test('factory-prove wants a changed test, a waiver, or a change to tests alone', () => {
+  const none = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW });
+  assert.match(none.last(none.prove()), /^FACTORY_PROOF: status=NOT_PROVEN reason=no-test-changed /);
+  const waived = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'tasks/waivers.md': '## a waiver\n' });
+  assert.match(waived.last(waived.prove()), /^FACTORY_PROOF: status=WAIVED /);
+  const onlyTests = branch({ 'slug.mjs': SLUG_NEW }, { 'test/slug.test.mjs': SLUG_TEST });
+  const r = onlyTests.prove();
+  assert.equal(r.status, 0);
+  assert.match(onlyTests.last(r), /^FACTORY_PROOF: status=NOTHING_TO_PROVE /);
+});
+
+test('factory-prove touches nothing in a tree with uncommitted changes, and checks the red when told what it is', () => {
+  const b = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST });
+  writeFileSync(path.join(b.dir, 'slug.mjs'), SLUG_NEW + '// mine\n');
+  const dirty = b.prove();
+  assert.equal(dirty.status, 2);
+  assert.match(b.last(dirty), /^FACTORY_PROOF: status=MISCONFIGURED reason=working-tree-not-clean /);
+  assert.equal(readFileSync(path.join(b.dir, 'slug.mjs'), 'utf8'), SLUG_NEW + '// mine\n');
+  b.git('checkout', '--', 'slug.mjs');
+  assert.match(b.last(b.prove('--fails-with', 'creme-brulee')), /status=PROVEN/);
+  assert.match(b.last(b.prove('--fails-with', 'nothing-like-this')), /status=NOT_PROVEN reason=red-not-as-expected/);
 });

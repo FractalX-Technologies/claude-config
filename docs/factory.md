@@ -43,6 +43,13 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own
   thread and, with `--resolve`, resolves that thread, the one `gh api` write a run makes. The respond stage resolves
   a thread whose change it made, and leaves open one it answered with evidence.
+- `factory-prove -- <test command>` is on it too, for the `qa` stage: it runs the change's tests with the change,
+  then with every changed file that is not a test put back as it was at the base (`FACTORY_BASE`, which `run.sh`
+  sets), and puts the branch back. Its last line is the proof: `PROVEN` only when the test fails inside the test,
+  not because the code no longer builds or loads (a test importing what only the change adds is red for any code);
+  `NOTHING_TO_PROVE` when only tests changed; `WAIVED` when the change writes `tasks/waivers.md`. A `QA: pass`
+  stands only on that line as the tool returned it, never on the model's text: without it the verdict is a fail.
+  What counts as a test file is `plugins/core/hooks/lib/test-files.mjs`, the protect-tests hook's own definition.
 
 ## Factory in GitHub Actions
 

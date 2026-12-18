@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# On the run's PATH; the proof itself is lib/factory-prove.mjs (usage there).
+exec node "$(cd "$(dirname "$0")/.." && pwd -P)/lib/factory-prove.mjs" "$@"

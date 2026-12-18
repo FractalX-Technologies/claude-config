@@ -75,8 +75,12 @@ fi
 # A failed QA is a review, which starts the respond stage, whose end starts QA again: after FACTORY_QA_ROUNDS
 # failures since the last pass the fixes are not converging, and a person has to look.
 if [ "$stage" = qa ]; then
-  pr=$(gh pr view "$number" --json headRefOid,reviews,comments)
+  pr=$(gh pr view "$number" --json baseRefName,headRefOid,reviews,comments)
   head=$(jq -r '.headRefOid' <<< "$pr")
+  # factory-prove puts the code back as it was where the branch left its base.
+  base=$(jq -r '.baseRefName' <<< "$pr")
+  git fetch -q origin "$base" > /dev/null 2>&1 || true
+  export FACTORY_BASE="origin/$base"
   failed=$(jq '[(.reviews[] | select(.body | contains("<!-- factory:qa fail")) | {at: .submittedAt, qa: "fail"}),
       (.comments[] | select(.body | contains("<!-- factory:qa pass")) | {at: .createdAt, qa: "pass"})]
     | sort_by(.at) | map(.qa) | reverse | (index("pass") // length)' <<< "$pr")
@@ -141,6 +145,19 @@ if [ "$stage" = qa ]; then
   if [ "$status" -eq 0 ] && [ "$finished" = false ]; then
     case "$(sed '/^[[:space:]]*$/d' <<< "$answer" | tail -1)" in 'QA: pass') verdict=pass ;; 'QA: fail') verdict=fail ;; esac
   fi
+  # A pass needs factory-prove's own answer, read from what the tool returned: the model's text is not a proof.
+  proof=$(jq -R -s -r '[split("\n")[] | fromjson?] as $all
+    | [$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
+       | select((.input.command // "") | test("(^|[;&|(]\\s*)factory-prove\\b")) | .id] as $ids
+    | [$all[] | select(.type == "user") | .message.content[]? | select(.type == "tool_result")
+       | select(.tool_use_id as $id | $ids | index($id))
+       | (.content | if type == "array" then map(.text? // "") | join("\n") else tostring end)
+       | [splits("\n")] | map(select(startswith("FACTORY_PROOF: "))) | last // empty] | last // empty' "$transcript" 2> /dev/null || true)
+  if [ "$verdict" = pass ] && ! [[ "$proof" =~ ^FACTORY_PROOF:\ status=(PROVEN|NOTHING_TO_PROVE|WAIVED)( |$) ]]; then
+    verdict=fail
+    answer="$answer"$'\n\n'"QA cannot pass without a proof: \`factory-prove\` did not show the change's tests failing without it (${proof:-it was not run}). The tests must fail inside the test without the code change, or the pull request names a waiver in \`tasks/waivers.md\`."
+  fi
+  [ -z "$proof" ] || answer="$answer"$'\n\n'"Proof: \`$proof\`"
   if [ "$verdict" = none ]; then
     answer="${answer:+$answer$'\n\n'}The QA run ended without a verdict (a last line \`QA: pass\` or \`QA: fail\`): the workflow run has what happened."
   fi
