@@ -64,6 +64,9 @@ to the owner as a script to run.
 - [ ] `test/install.test.mjs` "a factory install replaces the settings it finds…": on macOS CI for `4e10a17` the
   second `factory()` install printed `unlinked skill flow-docs`, so `links()` didn't see
   `plugins/core/skills/flow-docs/SKILL.md` for a moment; `9efc0a6`, with the same code, passed on both platforms.
-  Suspected: another test file running in parallel touches the real kit. Find it with
+  The rerun of that job failed too, in another test ("an install from before the plugin folders is relinked…"):
+  `ENOENT … readlink …/.claude/skills/flow-knowledge`, another core skill the install didn't link. Ruled out by
+  reading: the hook tests, the factory tests' git fixtures, `factory-prove`, the eval runner, the bootstrap tests
+  and the installer's own `rm`/`mv`. Suspected: another test file running in parallel touches the real kit. Find it with
   `node --test --test-concurrency=1` vs the default, or by watching the file during the suite.
 
