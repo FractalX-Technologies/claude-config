@@ -39,6 +39,10 @@
     {
       "name": "seo",
       "source": "./plugins/seo"
+    },
+    {
+      "name": "lab",
+      "source": "./plugins/lab"
     }
   ]
 }

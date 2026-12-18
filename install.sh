@@ -25,7 +25,8 @@ Usage: install.sh [--profile <name>] [--config-dir <dir>] [--stacks <list>] [--k
   --config-dir <dir>  install into <dir> and leave ~/.claude alone; sessions read it through CLAUDE_CONFIG_DIR.
                    The factory profile needs it, in a folder named .claude, and owns that folder's settings.json
   --stacks <list>  whose skills to link besides the profile's: stacks separated by commas (mobile,web), `all`
-                   (the default) or `none`. The choice is remembered for the runs that follow
+                   (the default: every stack but the opt-in ones), `all,lab` (those and an opt-in one) or `none`.
+                   The choice is remembered for the runs that follow
   --knowledge <dir>  the local clone of your team's knowledge base (the flow-knowledge skill): sessions are told
                    its pages for the repo they open and which ones a change touches. `none` forgets it. Remembered
   --uninstall      remove those links, the CLAUDE.md it wrote, hooks and MCP servers; backups and
@@ -100,6 +101,21 @@ all_stacks() {
   done
 }
 
+# What `all` means: every stack but the opt-in ones (an OPT-IN.md in the folder), which only one machine needs and
+# whose skill descriptions would otherwise load in every developer's sessions. Those are linked only when named.
+default_stacks() {
+  local p
+  for p in $(all_stacks); do [ -f "$kit/plugins/$p/OPT-IN.md" ] || printf '%s\n' "$p"; done
+}
+
+# A list of names, `all` among them, as stacks: `all` read now, so a stack added upstream later gets linked too.
+expand_stacks() {                      # names, one per line
+  local name
+  while IFS= read -r name; do
+    if [ "$name" = all ]; then default_stacks; elif [ -n "$name" ]; then printf '%s\n' "$name"; fi
+  done | awk '!seen[$0]++'
+}
+
 # Sets $profile and $base_plugins: the flag's, else the one this folder was installed with, else local.
 choose_profile() {
   local had=local
@@ -133,7 +149,7 @@ choose_stacks() {
   local known name; known=$(all_stacks)
   if [ "$stacks_given" = 0 ] && [ -f "$state" ] && jq -e '.stacks | type == "array"' "$state" >/dev/null 2>&1; then
     # Only stacks that exist: one removed upstream is dropped without a word, and no other path gets in.
-    stacks=$(jq -r '.stacks[]' "$state" 2>/dev/null | grep -xF -- "$known" || true)
+    stacks=$(jq -r '.stacks[]' "$state" 2>/dev/null | expand_stacks | grep -xF -- "$known" || true)
     return 0
   fi
   no_stack() {
@@ -141,14 +157,15 @@ choose_stacks() {
     exit 64
   }
   case "$stacks_arg" in
-    all) stacks=$known ;;
+    all) stacks=$(default_stacks) ;;
     none) stacks="" ;;
     "") no_stack "" ;;
     *)
-      stacks=$(printf '%s\n' "$stacks_arg" | tr ',' '\n' | awk 'NF && !seen[$0]++')
-      for name in $stacks; do
-        printf '%s\n' "$known" | grep -qxF -- "$name" || no_stack "$name"
+      stacks_named=$(printf '%s\n' "$stacks_arg" | tr ',' '\n' | awk 'NF && !seen[$0]++')
+      for name in $stacks_named; do
+        [ "$name" = all ] || printf '%s\n' "$known" | grep -qxF -- "$name" || no_stack "$name"
       done
+      stacks=$(printf '%s\n' "$stacks_named" | expand_stacks)
       ;;
   esac
 }
@@ -178,7 +195,7 @@ remember() {
   fi
   [ "$stacks_given" = 1 ] || return 0
   if [ "$stacks_arg" = all ]; then save_state 'del(.stacks)'
-  else save_state --arg s "$stacks" '.stacks = ($s | split("\n") | map(select(. != "")))'; fi
+  else save_state --arg s "${stacks_named:-}" '.stacks = ($s | split("\n") | map(select(. != "")))'; fi
 }
 
 # Every link this kit owns, as "source<TAB>link".

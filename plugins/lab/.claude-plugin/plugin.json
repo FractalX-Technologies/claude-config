@@ -1,0 +1,7 @@
+{
+  "name": "lab",
+  "description": "Drives a local AI lab on the machine that has one: starts, switches and stops its models.",
+  "dependencies": [
+    "core"
+  ]
+}

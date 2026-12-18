@@ -68,9 +68,12 @@ const registered = (command) => command.replace('"${CLAUDE_PLUGIN_ROOT}"/hooks/'
 const kitCommands = (kit = KIT) => Object.values(JSON.parse(readFileSync(path.join(kit, CORE, 'hooks/hooks.json'), 'utf8')).hooks)
   .flat().flatMap((g) => g.hooks.map((h) => registered(h.command)));
 // Every skill of the kit, as name → its folder.
-const skills = (kit = KIT) => Object.fromEntries(readdirSync(path.join(kit, 'plugins')).flatMap((plugin) => {
+// An opt-in stack (OPT-IN.md in its folder) is no part of `all`: a default install links none of its skills.
+const optIn = (plugin, kit = KIT) => existsSync(path.join(kit, 'plugins', plugin, 'OPT-IN.md'));
+// The skills a default install links; withOptIn adds the opt-in stacks'.
+const skills = (kit = KIT, { withOptIn = false } = {}) => Object.fromEntries(readdirSync(path.join(kit, 'plugins')).flatMap((plugin) => {
   const dir = path.join(kit, 'plugins', plugin, 'skills');
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir) || (!withOptIn && optIn(plugin, kit))) return [];
   return readdirSync(dir).filter((s) => existsSync(path.join(dir, s, 'SKILL.md'))).map((s) => [s, path.join(dir, s)]);
 }));
 const linkOf = (homeDir, rel) => readlinkSync(path.join(homeDir, '.claude', rel));
@@ -98,7 +101,7 @@ test('install writes CLAUDE.md, links rules, agents, hooks and every skill, and 
   for (const item of ['rules', 'agents', 'hooks']) assert.equal(linkOf(h, item), path.join(KIT, CORE, item), item);
   for (const [s, dir] of Object.entries(skills())) assert.equal(linkOf(h, `skills/${s}`), dir, s);
   // Every plugin a person's install takes: core, local and each stack. The factory plugin belongs to the other profile.
-  for (const plugin of [...BASE, ...stacks()]) {
+  for (const plugin of [...BASE, ...defaultStacks()]) {
     assert.ok(Object.values(skills()).some((dir) => dir.startsWith(path.join(KIT, 'plugins', plugin, 'skills'))), `${plugin} links no skill`);
   }
   const all = Object.keys(settingsOf(h).hooks).flatMap((e) => commands(settingsOf(h), e));
@@ -182,12 +185,14 @@ const BASE = ['core', 'local'];
 const PROFILES = ['local', 'factory'];
 const pluginOf = (dir) => path.relative(path.join(KIT, 'plugins'), dir).split(path.sep)[0];
 const stacks = () => readdirSync(path.join(KIT, 'plugins')).filter((p) => p !== 'core' && !PROFILES.includes(p));
+// What `all`, the default, links.
+const defaultStacks = () => stacks().filter((p) => !optIn(p));
 // The plugins whose skills are linked in this home.
-const linkedPlugins = (homeDir) => [...new Set(Object.entries(skills())
+const linkedPlugins = (homeDir) => [...new Set(Object.entries(skills(KIT, { withOptIn: true }))
   .filter(([s]) => existsSync(path.join(homeDir, '.claude/skills', s))).map(([, dir]) => pluginOf(dir)))].sort();
-const linkedSkills = (homeDir, plugin) => Object.entries(skills())
+const linkedSkills = (homeDir, plugin) => Object.entries(skills(KIT, { withOptIn: true }))
   .filter(([s, dir]) => pluginOf(dir) === plugin && existsSync(path.join(homeDir, '.claude/skills', s))).length;
-const skillsOf = (plugin) => Object.values(skills()).filter((dir) => pluginOf(dir) === plugin).length;
+const skillsOf = (plugin) => Object.values(skills(KIT, { withOptIn: true })).filter((dir) => pluginOf(dir) === plugin).length;
 
 test('--stacks links the skills of core, local and the chosen stacks only, and rules, agents and hooks all the same', () => {
   const h = home();
@@ -195,6 +200,26 @@ test('--stacks links the skills of core, local and the chosen stacks only, and r
   assert.deepEqual(linkedPlugins(h), ['backend', 'core', 'local']);
   for (const plugin of ['backend', 'core', 'local']) assert.equal(linkedSkills(h, plugin), skillsOf(plugin), plugin);
   for (const item of ['rules', 'agents', 'hooks']) assert.equal(linkOf(h, item), path.join(KIT, CORE, item), item);
+});
+
+// One machine's tools (the local AI lab) stay out of every other developer's sessions unless that machine names them.
+test('an opt-in stack is left out of all, and `all,<it>` links it and keeps every other stack, remembered', () => {
+  const lab = stacks().filter((p) => optIn(p));
+  assert.deepEqual(lab, ['lab'], 'the opt-in stacks changed');
+  const others = defaultStacks();
+  const h = home();
+  install(h);
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...others].sort());
+
+  install(h, ['--stacks', 'all,lab']);
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
+  assert.equal(linkedSkills(h, 'lab'), skillsOf('lab'));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8')).stacks, ['all', 'lab']);
+  install(h, ['--quiet']);
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort(), 'a run with no flag forgot the choice');
+
+  install(h, ['--stacks', 'all']);
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...others].sort(), 'the opt-in stack stayed linked');
 });
 
 // ── profiles ─────────────────────────────────────────────────────────────────────────────────────────
@@ -392,7 +417,7 @@ test('a remembered name that is no stack is dropped without an error, and a choi
 
   const broken = home({ '.claude/claude-config.json': JSON.stringify({ stacks: 'backend' }) });
   install(broken);
-  assert.deepEqual(linkedPlugins(broken), [...BASE, ...stacks()].sort());
+  assert.deepEqual(linkedPlugins(broken), [...BASE, ...defaultStacks()].sort());
 });
 
 test('--stacks all links every stack again and forgets the choice; --stacks none leaves core and local', () => {
@@ -402,14 +427,14 @@ test('--stacks all links every stack again and forgets the choice; --stacks none
   install(h);
   assert.deepEqual(linkedPlugins(h), ['core', 'local']);
   install(h, ['--stacks', 'all']);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...defaultStacks()].sort());
   assert.ok(!existsSync(path.join(h, '.claude/claude-config.json')), 'the choice was kept after --stacks all');
 });
 
 test('a home that never chose links every stack and gets no state file', () => {
   const h = home();
   install(h);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...defaultStacks()].sort());
   assert.ok(!existsSync(path.join(h, '.claude/claude-config.json')));
 });
 
@@ -417,7 +442,7 @@ test('a home that never chose links every stack and gets no state file', () => {
 test('a state file that names no stacks links every stack, and choosing stacks keeps its other keys', () => {
   const h = home({ '.claude/claude-config.json': JSON.stringify({ other: 1 }) });
   install(h);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...defaultStacks()].sort());
   install(h, ['--stacks', 'infra']);
   assert.deepEqual(JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8')), { other: 1, stacks: ['infra'] });
   install(h, ['--stacks', 'all']);
@@ -440,7 +465,7 @@ test('uninstall forgets the chosen stacks', () => {
   install(h, ['--stacks', 'backend']);
   install(h, ['--uninstall']);
   install(h);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
+  assert.deepEqual(linkedPlugins(h), [...BASE, ...defaultStacks()].sort());
 });
 
 // Only a link into the kit is the kit's to replace: a link of the user's own in the way is kept in backups.
