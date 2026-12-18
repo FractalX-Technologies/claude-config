@@ -122,7 +122,9 @@ on your own Claude account (about $0.30 a run of a case):
 node scripts/eval.mjs core --runs 2          # --case <glob>, --base <ref>, --band 0.1, --max-cost-usd 3
 ```
 
-Both arms grade the working tree's cases, so only the skill differs. Each case comes out `better`, `worse` (exit 1)
+Both arms grade the working tree's cases, so only the skill differs, and each arm carries the plugin's dependencies: a
+plain `claude plugin eval` of a plugin that depends on `core` loads none of its skills, and the model answers from
+memory. Each case comes out `better`, `worse` (exit 1)
 or `inconclusive`: a delta inside the runs' own spread, or under `--band`, is noise. A change that isn't `better`
 isn't worth making; the case stays, as a guard. Reports stay on this machine (`--no-publish`), in
 `plugins/<plugin>/evals/results/`, which git ignores. `test/evals.test.mjs` checks every case's shape for free.

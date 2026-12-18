@@ -38,6 +38,7 @@ to the owner as a script to run.
 
 ## Phase 4: adopt and tidy
 
+- [x] Eval `plugins/antislop/evals/antislop/overrides`: the author's original 0.67 (asks the mode question), ours 1.00, better ($2.12).
 - [x] Opt-in stack `antislop`: copy `antislop` (as a rule catalogue), `antislop-copywriting`, `antislop-ui`,
   `antislop-human` at `823aa67`, LICENSE beside them, `source` fields, Project overrides (no mode question, no
   Delivery Gate report, no settings file or `anti-slop/` folder, app design systems win, em-dash ban for UI copy

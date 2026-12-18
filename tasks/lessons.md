@@ -52,3 +52,9 @@
 - **Pattern:** the installed skills and their public source were reported as the same versions after two of 27
   were compared; three differed.
 - **Rule:** before saying two sets match, compare every item and report the count.
+
+## 2026-12-18 — An eval score from a plugin that never loaded
+- **Pattern:** `claude plugin eval` of a plugin with `dependencies` loaded none of its skills; the model said the
+  skill was missing, answered from memory, and both arms scored alike.
+- **Rule:** run evals through `scripts/eval.mjs`, and before trusting a score read one answer to see that the skill
+  or agent was used.

@@ -5,7 +5,7 @@
 //   node scripts/eval.mjs <plugin> [--base main] [--runs 2] [--case <glob>] [--band 0.1] [--max-cost-usd 3]
 // Each run is a claude child on your own account and costs money. Reports stay on this machine (--no-publish).
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,17 +39,41 @@ const run = (arm, pluginDir) => {
   return JSON.parse(readFileSync(json, 'utf8'));
 };
 
+// An eval loads only the plugin under test, and a plugin whose dependency is missing loads nothing at all: its
+// skills are absent and the model answers from memory. So each arm is a copy of the plugin from its own tree, with
+// the working tree's cases, its dependencies under `.deps/`, and every case told to load them.
+const noResults = (src) => !src.split(path.sep).includes('results');
+const stage = (arm, tree) => {
+  const dir = path.join(tmp, arm, plugin);
+  const from = path.join(tree, 'plugins', plugin);
+  cpSync(from, dir, { recursive: true, filter: (src) => src === from || path.relative(from, src).split(path.sep)[0] !== 'evals' });
+  cpSync(path.join(KIT, 'plugins', plugin, 'evals'), path.join(dir, 'evals'), { recursive: true, filter: noResults });
+  const manifest = path.join(from, '.claude-plugin', 'plugin.json');
+  const deps = ((existsSync(manifest) && JSON.parse(readFileSync(manifest, 'utf8')).dependencies) || []).map((d) => d.name ?? d);
+  if (deps.length === 0) return dir;
+  for (const dep of deps) {
+    const depFrom = path.join(tree, 'plugins', dep);
+    cpSync(depFrom, path.join(dir, '.deps', dep), { recursive: true, filter: (src) => path.relative(depFrom, src).split(path.sep)[0] !== 'evals' });
+  }
+  const list = `plugins: ${JSON.stringify(['../../..', ...deps.map((d) => `../../../.deps/${d}`)]).replace(/","/g, '", "')}`;
+  for (const target of readdirSync(path.join(dir, 'evals'))) {
+    if (!existsSync(path.join(dir, 'evals', target)) || ['results', 'mocks'].includes(target)) continue;
+    for (const name of readdirSync(path.join(dir, 'evals', target))) {
+      const prompt = path.join(dir, 'evals', target, name, 'prompt.md');
+      if (!existsSync(prompt)) continue;
+      const text = readFileSync(prompt, 'utf8');
+      if (/^---\n/.test(text) && !/^plugins:/m.test(text.split('\n---\n')[0])) writeFileSync(prompt, text.replace(/^---\n/, `---\n${list}\n`));
+    }
+  }
+  return dir;
+};
+
 let code = 0;
 try {
   const added = git('worktree', 'add', '--detach', path.join(tmp, 'base'), opt('--base', 'main'));
   if (added.status !== 0) throw new Error(added.stderr.trim());
-  const basePlugin = path.join(tmp, 'base/plugins', plugin);
-  rmSync(path.join(basePlugin, 'evals'), { recursive: true, force: true });
-  cpSync(path.join(KIT, 'plugins', plugin, 'evals'), path.join(basePlugin, 'evals'), {
-    recursive: true, filter: (src) => !src.split(path.sep).includes('results'),
-  });
-  const base = run('base', basePlugin);
-  const change = run('change', path.join(KIT, 'plugins', plugin));
+  const base = run('base', stage('base-arm', path.join(tmp, 'base')));
+  const change = run('change', stage('change-arm', KIT));
 
   const scores = (c) => (c.arms?.with ?? []).map((r) => r.score).filter((s) => typeof s === 'number');
   const spread = (xs) => (xs.length ? Math.max(...xs) - Math.min(...xs) : 0);

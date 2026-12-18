@@ -26,14 +26,16 @@ const CASE = (name) => ({
 const STUB = `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
 const a = process.argv.slice(2), dir = a[2], out = a[a.indexOf('--json') + 1];
-fs.appendFileSync(process.env.EVAL_LOG, JSON.stringify({ args: a, cases: fs.readdirSync(path.join(dir, 'evals/s')) }) + '\\n');
+const prompt = fs.readFileSync(path.join(dir, 'evals/s/c1/prompt.md'), 'utf8');
+fs.appendFileSync(process.env.EVAL_LOG, JSON.stringify({ args: a, cases: fs.readdirSync(path.join(dir, 'evals/s')),
+  plugins: (prompt.match(/^plugins: (.*)$/m) || [])[1] || null, depSkill: fs.existsSync(path.join(dir, '.deps/core/skills/k/SKILL.md')) }) + '\\n');
 const runs = fs.readFileSync(path.join(dir, 'score.txt'), 'utf8').trim().split(',').map(Number);
 const cases = fs.readdirSync(path.join(dir, 'evals/s')).map((name) => ({ name,
   aggregates: { score: runs.reduce((x, y) => x + y, 0) / runs.length }, arms: { with: runs.map((score) => ({ score })) } }));
 fs.writeFileSync(out, JSON.stringify({ costUsd: 0.25, cases }));
 `;
 
-const fixture = (baseRuns, changeRuns, extra = {}) => {
+const fixture = (baseRuns, changeRuns, extra = {}, baseExtra = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'eval-runner-'));
   const kit = path.join(dir, 'kit');
   const bin = path.join(dir, 'bin');
@@ -41,7 +43,7 @@ const fixture = (baseRuns, changeRuns, extra = {}) => {
   writeFileSync(path.join(bin, 'claude'), STUB);
   chmodSync(path.join(bin, 'claude'), 0o755);
   write(kit, { 'plugins/p/.claude-plugin/plugin.json': '{"name":"p"}', 'plugins/p/skills/s/SKILL.md': '---\nname: s\n---\nold\n',
-    'plugins/p/score.txt': baseRuns, ...CASE('c1') });
+    'plugins/p/score.txt': baseRuns, ...CASE('c1'), ...baseExtra });
   const git = (...args) => spawnSync('git', [...GIT, ...args], { cwd: kit, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('add', '.');
@@ -79,4 +81,20 @@ test('a gain inside the spread of the runs is inconclusive, and a loss above it 
   const worse = fixture('1,1', '0,0.5').run();
   assert.equal(worse.status, 1);
   assert.match(worse.stdout, /^EVAL: c1 base=1\.00 change=0\.25 delta=-0\.75 worse$/m);
+});
+
+// An eval loads only the plugin under test, and a plugin whose dependency is missing loads nothing: the skills a
+// case names are then not there, and the model answers from memory. Each arm gets its dependencies inside it.
+test('a plugin with dependencies is graded with them inside it, named by every case', () => {
+  const deps = { 'plugins/p/.claude-plugin/plugin.json': '{"name":"p","dependencies":["core"]}',
+    'plugins/core/.claude-plugin/plugin.json': '{"name":"core"}', 'plugins/core/skills/k/SKILL.md': '---\nname: k\n---\n' };
+  const f = fixture('0.5,0.5', '1,1', {}, deps);
+  assert.equal(f.run().status, 0);
+  for (const c of f.calls()) {
+    assert.equal(c.depSkill, true, 'core sits inside the plugin under test');
+    assert.equal(c.plugins, '["../../..", "../../../.deps/core"]');
+  }
+  const plain = fixture('0.5,0.5', '1,1');
+  assert.equal(plain.run().status, 0);
+  for (const c of plain.calls()) assert.equal(c.plugins, null, 'a case of a plugin with no dependency is left as written');
 });
