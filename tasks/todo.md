@@ -20,7 +20,7 @@ to the owner as a script to run.
 - [x] `test/links.test.mjs`: every relative link and `#anchor` in README, `docs/`, `plugins/**/*.md` resolves; every
   `references/…` or `~/.claude/rules/…` path a skill, agent or rule names exists; skill `name` equals its folder;
   case-exact existence (macOS). Source: anti-slop `scripts/check-repo.mjs`.
-- [ ] `review-code` comments bullet gains the tells: banners and ALL-CAPS labels, a comment restating the next line,
+- [x] ~~`review-code` comments bullet gains the tells~~ not needed: the eval `plugins/core/evals/review-code/comment-tells` scored 100% (2 runs, $0.35) with the bullet as it is, so it stays as a guard. The tells were: banners and ALL-CAPS labels, a comment restating the next line,
   step narration, empty labels, a TODO with no task, end markers, emoji; keeps "1–4 lines". Source: anti-slop
   `skills/antislop-code`. Its proof is an eval case (phase 3) or a waiver.
 

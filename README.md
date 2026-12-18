@@ -114,6 +114,17 @@ node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs   # the hooks and in
 git commit -am "feat(skills): …" && git push
 ```
 
+A change to how a skill or agent behaves is measured with its eval cases (`plugins/<plugin>/evals/<skill or
+agent>/<case>/`: a `prompt.md` and LLM graders), before and after the change, on your own Claude account:
+
+```bash
+claude plugin eval plugins/core --ablation none --runs 2 --no-publish --trust-plugin --max-cost-usd 3
+```
+
+`--no-publish` keeps the report on this machine (the default publishes it to claude.ai). A change that doesn't move
+the score isn't worth making; the case stays, as a guard. Results go to `plugins/<plugin>/evals/results/`, which git
+ignores.
+
 Everyone else gets it at their next session start. Friends who want their own changes: fork the repo and clone the fork.
 
 ## More
