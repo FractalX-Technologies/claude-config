@@ -17,7 +17,7 @@ to the owner as a script to run.
 - [x] `plugins/factory/surfaces.json`: changed-path globs → `review-*` agents; `run.sh` review stage names them in
   the prompt and adds `Agent` to its tools (the test "a stage that changes code may edit…" changes on purpose).
   Source: software-factory `check-values/surfaces.toml`.
-- [ ] `test/links.test.mjs`: every relative link and `#anchor` in README, `docs/`, `plugins/**/*.md` resolves; every
+- [x] `test/links.test.mjs`: every relative link and `#anchor` in README, `docs/`, `plugins/**/*.md` resolves; every
   `references/…` or `~/.claude/rules/…` path a skill, agent or rule names exists; skill `name` equals its folder;
   case-exact existence (macOS). Source: anti-slop `scripts/check-repo.mjs`.
 - [ ] `review-code` comments bullet gains the tells: banners and ALL-CAPS labels, a comment restating the next line,
