@@ -1,5 +1,5 @@
 # Lists the app's open pull requests that conflict with their base branch, for a repository's own workflow to hand
-# to the update stage after a push to the default branch (README › Factory in GitHub Actions). GitHub starts no
+# to the update stage after a push to the default branch (docs/factory.md › Factory in GitHub Actions). GitHub starts no
 # workflow for a pull request in conflict, so a review of one would get no answer until someone resolved it.
 # No model runs here and nothing of the repository is checked out.
 name: Factory conflicts

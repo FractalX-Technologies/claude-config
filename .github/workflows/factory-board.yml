@@ -1,5 +1,5 @@
 # Moves an issue's card on the owner's project board, for a repository's own workflow to call when something
-# happens to the issue that no run sees: a person closing it, for one (README › Factory in GitHub Actions).
+# happens to the issue that no run sees: a person closing it, for one (docs/factory.md › Factory in GitHub Actions).
 # No model runs here and nothing of the repository is checked out.
 name: Factory board
 

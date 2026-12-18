@@ -1,0 +1,145 @@
+# Factory
+
+The profile for a session a workflow starts and nobody watches, and the reusable workflows that run it.
+
+## Factory profile
+
+For a session a workflow starts and nobody watches. On a machine that has a person's `~/.claude`, it goes into a
+folder of its own:
+
+```bash
+./install.sh --profile factory --config-dir "$RUNNER_TEMP/.claude" --stacks web,backend
+CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
+```
+
+- It gets `core`'s rules, agents, hooks and skills, the chosen stacks' skills, and `plugins/factory/instructions.md`
+  where a person gets `local`'s: never ask, always with tests, a branch and a draft pull request, comment and stop
+  when stuck.
+- The folder's `settings.json` is the kit's alone: core's hooks, no attribution on commits and pull requests, and
+  the deny rules of `plugins/factory/settings.json`. Whatever was there goes to the folder's `backups/`. The rules
+  deny merging or approving a pull request, pushing to `main` or `master`, tags, releases and publishing a package,
+  starting a workflow, writing through `gh api`, `git stash`, and `terraform apply` or `destroy`.
+- A run waits for CI on what it pushed and never for a review. A review is one comment-type review with every
+  finding in its body (`gh pr review --comment`): comments attached to lines would need the `gh api` writes the
+  rules deny.
+- A guard that would ask a person refuses instead, whatever permission mode the run has.
+- No local skill, no MCP server, no auto-update (the workflow picks the commit) and no `personal.md`.
+- The folder is named `.claude`, so the guards protect it however a command spells the way to it. Use a new one for
+  each run (`$RUNNER_TEMP` is emptied between jobs), and pass `--profile factory` every time: a folder installed
+  with one profile refuses the other until `--uninstall`.
+- The runner needs `jq` and `node`: without them the hooks let everything through.
+- The deny rules are the second lock. A command spelled another way gets past a pattern (a script, `bash -c`, a
+  default branch with another name), so the first lock is the server's: a ruleset on the default branch, and a
+  token for the run that can open a pull request and nothing more.
+- `plugins/factory/run.sh <stage> <number>` runs one stage in a checkout: `issue` (an issue to a draft pull request,
+  or a comment that says what blocks), `review` (one comment review, with no edit tool), `respond` (a reviewed
+  pull request to changes on its branch and one reply), `update` (a pull request in conflict merged up to date
+  with its base, never rebased), `comment` (a `/factory` comment answered or carried out) and `qa` (a pull request
+  tested against its issue, with no edit tool: ready for a person, or a review of what failed). Only `review` and
+  `qa` post a review, since a review is what starts `respond`. The issue's text reaches the prompt as a quote. Each run has a spending cap
+  (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost.
+- `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
+  aside, since the run that waits is one of them.
+- `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own
+  thread and, with `--resolve`, resolves that thread, the one `gh api` write a run makes. The respond stage resolves
+  a thread whose change it made, and leaves open one it answered with evidence.
+
+## Factory in GitHub Actions
+
+`.github/workflows/factory.yml` is a reusable workflow that runs one stage on a hosted runner. A repository calls it
+from a workflow of its own, which decides the events that start each stage:
+
+```yaml
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  issue:
+    if: github.event.label.name == 'factory'
+    uses: <owner>/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: issue
+      number: ${{ github.event.issue.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: <owner>/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+- **Identity**: a GitHub App of your own, installed on the repository, with these permissions and no other:
+  Contents, Pull requests and Issues read and write; Checks, Commit statuses and Actions read; organisation Projects
+  read and write when a board follows the issues. The default `GITHUB_TOKEN` would not do: what it pushes starts no
+  workflow, so the pull request would get no CI. The app has no Workflows permission, so GitHub rejects a push that
+  changes a workflow file: a pull request can't rewrite the workflow that will run on it.
+- **Tokens**: each run gets a token for its repository alone, revoked when the job ends. The `review` stage's token
+  can't push. The board is moved by the workflow with a second token; the run's can't touch a project.
+- **Claude credential**: `anthropic-api-key` (an API key, in a workspace with a spend limit) or
+  `claude-code-oauth-token` (`claude setup-token`, tied to one person's subscription). The commands the model runs
+  don't see it (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`).
+- **The profile** is installed into the runner's own `~/.claude`, at `kit-ref` (`main`, or a commit to pin it).
+  `stacks`, `model`, `budget-usd` and `claude-code-version` are inputs.
+- **Board** (`board: <project number>`, on the `issue`, `respond` and `qa` jobs): a card follows its issue
+  (`plugins/factory/move-cards.sh`). `In progress` while an issue or respond run works, `Blocked` when an issue run
+  opened no pull request, `Ready for QA` when a respond run ends, then `Ready for HR` (human review) when QA passes,
+  `In progress` again when it fails, `Blocked` when it gives no verdict. The project's Status needs those options.
+  What happens after a run is the caller's to report: `.github/workflows/factory-board.yml` moves a card and does
+  nothing else (`number`, `status`, `board`), for a job on `issues: closed` that sets `Done`, for one.
+- **Who starts a run**: the caller's `if:` picks the event (a label, the app's pull request, a review that is not
+  an approval), never on `pull_request_target`. The workflow then asks the repository who started it, and runs
+  only for the app itself or a person who can push; anyone else's run is skipped. `author_association` is not
+  used for this: GitHub calls a member whose membership is private a contributor. Runs on pull requests from
+  forks are refused.
+- **Conflicts**: GitHub starts no workflow for a pull request that conflicts with its base, so a review of one
+  gets no answer. The `update` stage merges the base into such a pull request and resolves the conflicts;
+  `.github/workflows/factory-conflicts.yml` lists the app's pull requests that need it (output `numbers`). A caller
+  runs both after a push to the default branch:
+
+  ```yaml
+  conflicts:
+    if: github.event_name == 'push'
+    uses: <owner>/claude-config/.github/workflows/factory-conflicts.yml@main
+    with: { app-client-id: "${{ vars.FACTORY_APP_CLIENT_ID }}", kit-repository: <owner>/claude-config }
+    secrets: { app-private-key: "${{ secrets.FACTORY_APP_PRIVATE_KEY }}" }
+  update:
+    needs: conflicts
+    if: needs.conflicts.outputs.numbers != '[]'
+    strategy:
+      fail-fast: false
+      matrix: { number: "${{ fromJSON(needs.conflicts.outputs.numbers) }}" }
+    uses: <owner>/claude-config/.github/workflows/factory.yml@main
+    with: { stage: update, number: "${{ matrix.number }}", app-client-id: "…", kit-repository: <owner>/claude-config }
+    secrets: { app-private-key: "…", anthropic-api-key: "…" }
+  ```
+
+  `run.sh` starts the merge itself, since the model's sandbox may not write every file a merge touches, and posts
+  the run's last message on the pull request with a mark of the commit it was tried on. A pull request still in
+  conflict at that commit is not tried again: a push to its branch frees it.
+- **A comment that starts with `/factory`**, on an issue or a pull request, is the `comment` stage: a question is
+  answered and nothing changes; a request is carried out (a change to the pull request, or an issue taken to a
+  draft pull request). The caller starts it on `issue_comment` and hands over the comment's id:
+  `with: { stage: comment, number: "${{ github.event.issue.number }}", comment: "${{ github.event.comment.id }}" }`,
+  under `if: startsWith(github.event.comment.body, '/factory') && github.event.comment.user.type != 'Bot'`.
+  GitHub runs that event from the default branch, so it works on a pull request in conflict too. A bot's comment
+  and one that does not start with the command start nothing, whatever the caller's `if:` says.
+- **QA** runs after every respond run: a caller job `qa` with `needs: respond` and `stage: qa`, the pull request's
+  number. It tests the change against the issue it closes, and changes nothing. Its last line is the verdict, which
+  `run.sh` posts: a pass is a comment, and the workflow then marks the pull request ready for review with a token made
+  after the run (that takes write access to the code, which the qa run's token never has); a failure is a review, so the
+  respond stage fixes it and QA runs again. After three failures in a row (`FACTORY_QA_ROUNDS`) it stops and says a
+  person has to look. A person's review of a pull request in `Ready for HR` starts the same respond → QA loop.
+- **Asking for a change** is a review on the pull request, of type comment or request changes, with or without
+  comments on lines: the respond stage checks each request, then changes the branch or answers with the evidence.
+  A plain comment starts nothing, and neither does a review on a pull request that conflicts with the default
+  branch: GitHub starts no workflow for it until the branch is updated.
+- **The server's lock**: a ruleset on the default branch that requires a pull request and one approval. The app
+  can't approve its own pull request, so a person's review is what merges.
+- `keep-transcript: true` keeps the transcript as an artifact for a week. It quotes the repository's files: leave it
+  off in a public repository.
+- On Linux the secret scrub runs every command of the model in a sandbox: the workflow installs `bubblewrap` and
+  `socat` for it, and keeps the empty stand-ins the sandbox leaves in the checkout (`.bashrc`, `.gitconfig`,
+  `.mcp.json`, `.vscode` and the like) out of git.
+- Not here yet: a self-hosted runner. With the secret scrub on, the hooks can't see `CLAUDE_CONFIG_DIR`, so a
+  profile outside `~/.claude` would lose its always-refuse guard.

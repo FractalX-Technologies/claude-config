@@ -1,5 +1,5 @@
 # One stage of the factory on one issue or pull request, for a repository's own workflow to call
-# (README › Factory in GitHub Actions). The caller decides which events start a stage; this file decides what a
+# (docs/factory.md › Factory in GitHub Actions). The caller decides which events start a stage; this file decides what a
 # run may do: it acts as a GitHub App that can open a pull request and nothing more, with the factory profile.
 name: Factory
 
