@@ -36,7 +36,7 @@ const SPANISH_WORDS = new RegExp(`\\b(${[
   'dormir', 'resetea', 'publica', 'manda', 'saca', 'critica', 'puede', 'salir', 'pon', 'empezar', 'cero', 'ceros',
   'otra', 'dispositivo', 'probar', 'correr', 'abogado', 'diablo', 'plantilla', 'falta', 'aplica', 'datos',
   'empiezo', 'crear', 'pero', 'como', 'cuando', 'donde', 'ahora', 'porque', 'hacer', 'tiene', 'nada', 'bien',
-  'vamos', 'debe', 'muy', 'revisa', 'arregla',
+  'vamos', 'debe', 'muy', 'revisa', 'arregla', 'apaga', 'prende', 'enciende',
 ].join('|')})\\b`, 'i');
 
 test('every line is English: no accented letters or Spanish words, in skills, rules, docs, code, tests or file names', () => {

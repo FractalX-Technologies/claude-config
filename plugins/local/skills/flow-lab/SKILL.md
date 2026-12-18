@@ -1,6 +1,6 @@
 ---
 name: flow-lab
-description: Start, switch or stop models in the local AI lab on this Mac through its `lab` command - pick a downloaded model, fit it in GPU memory, start its service, prove it answers. Use when the user wants a local model on or off ("turn on gpt-oss", "start the vision model", "switch the text model to X", "turn everything off", "stop all models", "apaga todo").
+description: Start, switch or stop models in the local AI lab on this Mac through its `lab` command - pick a downloaded model, fit it in GPU memory, start its service, prove it answers. Use when the user wants a local model on or off ("turn on gpt-oss", "start the vision model", "switch the text model to X", "turn everything off", "stop all models", "shut it all down").
 ---
 
 # Turn local models on and off

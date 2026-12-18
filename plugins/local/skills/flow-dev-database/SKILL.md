@@ -1,6 +1,6 @@
 ---
 name: flow-dev-database
-description: Start, stop or check a repo's parked dev database (a cloud PostgreSQL server stopped between releases to save cost) with the cloud CLI, never production. Use when dev answers 503 or "temporarily unavailable" on everything that reads data, when a script says the server is stopped, or when the user asks to wake or turn dev on or off ("prende la base de datos", "turn dev on", "wake dev", "is dev's database up", "apaga dev").
+description: Start, stop or check a repo's parked dev database (a cloud PostgreSQL server stopped between releases to save cost) with the cloud CLI, never production. Use when dev answers 503 or "temporarily unavailable" on everything that reads data, when a script says the server is stopped, or when the user asks to wake or turn dev on or off ("turn the database on", "turn dev on", "wake dev", "is dev's database up", "turn dev off").
 ---
 
 # Dev's parked database
