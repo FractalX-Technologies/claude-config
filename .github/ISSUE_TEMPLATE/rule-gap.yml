@@ -1,0 +1,35 @@
+name: Rule gap
+description: The agent did something a rule or skill of this kit should have stopped, or a skill led it the wrong way.
+title: "Rule gap: "
+labels: ["rule-gap"]
+body:
+  - type: textarea
+    id: did
+    attributes:
+      label: What the agent did
+      description: The transcript lines are worth more than a summary. Redact tokens and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should have done
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: The rule or skill that applies
+      description: Its path, such as plugins/core/rules/shared/RULE.md or a skill's name; "none" when the kit has none yet.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where it happened
+      description: The kind of repo and task (a KMP app, a Terraform change, a factory run), the model, the kit's commit (git -C ~/.claude-config rev-parse --short HEAD).
+  - type: textarea
+    id: proposal
+    attributes:
+      label: A rule that would have stopped it
+      description: Optional. One line in the rules' style is enough.

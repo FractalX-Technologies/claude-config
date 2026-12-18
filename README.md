@@ -127,7 +127,7 @@ or `inconclusive`: a delta inside the runs' own spread, or under `--band`, is no
 isn't worth making; the case stays, as a guard. Reports stay on this machine (`--no-publish`), in
 `plugins/<plugin>/evals/results/`, which git ignores. `test/evals.test.mjs` checks every case's shape for free.
 
-Everyone else gets it at their next session start. Friends who want their own changes: fork the repo and clone the fork.
+Everyone else gets it at their next session start. Another developer of the company sends a pull request instead, and a rule that let you down is a **Rule gap** issue: [CONTRIBUTING.md](CONTRIBUTING.md). Friends who want their own changes: fork the repo and clone the fork.
 
 ## More
 
