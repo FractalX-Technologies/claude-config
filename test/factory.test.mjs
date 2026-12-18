@@ -145,7 +145,8 @@ test('a stage that changes code may edit; the review stage may not, and neither 
   }
   const l = lab();
   assert.equal(l.run(RUN, ['review', '12']).status, 0);
-  assert.deepEqual(l.flag('--allowedTools'), ['Bash', 'Read', 'Glob', 'Grep']);
+  // Agent starts the review subagents surfaces.json picks; they read, like the stage itself.
+  assert.deepEqual(l.flag('--allowedTools'), ['Bash', 'Read', 'Glob', 'Grep', 'Agent']);
   assert.deepEqual(l.flag('--permission-mode'), ['default']);
 });
 
@@ -960,4 +961,37 @@ test('the workflow tells run.sh the app and the limit, so back-pressure is on wh
   assert.match(yaml, /\n {6}max-waiting:\n {8}description: [^\n]+\n {8}type: string\n {8}default: "3"\n/);
   assert.match(yaml, /\n {10}FACTORY_APP_SLUG: \$\{\{ steps\.app\.outputs\.app-slug \}\}\n/);
   assert.match(yaml, /\n {10}FACTORY_MAX_WAITING: \$\{\{ inputs\.max-waiting \}\}\n/);
+});
+
+// ── surfaces ─────────────────────────────────────────────────────────────────────────────────────────────────
+// What a change touches picks who reviews it: a workflow or auth gets the security review, a contract or a screen
+// the parity one, every change the code and tests ones.
+const SURFACES = path.join(KIT, 'plugins/factory/surfaces.json');
+const reviewOf = (changeFiles) => {
+  const l = lab({ prs: qaPr() });
+  branch({ 'slug.mjs': SLUG_OLD }, changeFiles, path.join(l.dir, 'work'));
+  assert.equal(l.run(RUN, ['review', '18']).status, 0);
+  return l.prompt().match(/^Start these review subagents[^\n]*$/m)?.[0] ?? '';
+};
+
+test('the review stage starts the review subagents that what the change touches calls for', () => {
+  const ci = reviewOf({ '.github/workflows/ci.yml': 'on: push\n', 'slug.mjs': SLUG_NEW });
+  assert.match(ci, /review-code/);
+  assert.match(ci, /review-tests/);
+  assert.match(ci, /review-security/);
+  assert.doesNotMatch(ci, /review-parity/);
+  const contract = reviewOf({ 'app/backend/openapi.yaml': 'openapi: 3.1.0\n' });
+  assert.match(contract, /review-parity/);
+  assert.doesNotMatch(contract, /review-security/);
+  const docs = reviewOf({ 'README.md': 'words\n' });
+  assert.match(docs, /review-code, review-tests\b/);
+  assert.doesNotMatch(docs, /review-security|review-parity/);
+});
+
+test('surfaces.json names only review agents the kit has', () => {
+  const { always, surfaces } = JSON.parse(readFileSync(SURFACES, 'utf8'));
+  for (const agent of [...always, ...surfaces.map((s) => s.agent)]) {
+    assert.ok(existsSync(path.join(KIT, 'plugins/core/agents', `${agent}.md`)), agent);
+  }
+  for (const s of surfaces) assert.ok(s.paths.length > 0, s.agent);
 });

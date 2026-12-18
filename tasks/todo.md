@@ -14,7 +14,7 @@ to the owner as a script to run.
 
 ## Phase 2: quality of what exists
 
-- [ ] `plugins/factory/surfaces.json`: changed-path globs → `review-*` agents; `run.sh` review stage names them in
+- [x] `plugins/factory/surfaces.json`: changed-path globs → `review-*` agents; `run.sh` review stage names them in
   the prompt and adds `Agent` to its tools (the test "a stage that changes code may edit…" changes on purpose).
   Source: software-factory `check-values/surfaces.toml`.
 - [ ] `test/links.test.mjs`: every relative link and `#anchor` in README, `docs/`, `plugins/**/*.md` resolves; every

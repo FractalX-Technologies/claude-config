@@ -65,7 +65,7 @@ fi
 # A review reads and comments: no edit tool, no mode that accepts edits, no commit and no push. The token is the
 # real lock. No other stage may post a review: a review starts the respond stage, which would then start itself.
 tools=(Bash Read Edit Write Glob Grep) mode=acceptEdits never=('Bash(gh pr review*)')
-if [ "$stage" = review ]; then tools=(Bash Read Glob Grep) mode=default never=('Bash(git commit*)' 'Bash(git push*)'); fi
+if [ "$stage" = review ]; then tools=(Bash Read Glob Grep Agent) mode=default never=('Bash(git commit*)' 'Bash(git push*)'); fi
 # QA tests and changes nothing; its verdict is posted for it, so the model cannot both fail it and say it passed.
 # The workflow marks a passed pull request ready, since that takes a token that can write the code.
 if [ "$stage" = qa ]; then
@@ -117,6 +117,10 @@ if [ "$stage" = review ] || [ "$stage" = qa ]; then
     export FACTORY_BASE
   fi
   prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$("$here/bin/factory-scope" 2> /dev/null || echo 'FACTORY_SCOPE: unknown')\`"
+  if [ "$stage" = review ]; then
+    agents=$(node "$here/lib/surfaces.mjs" 2> /dev/null | paste -sd, - | sed 's/,/, /g')
+    prompt="$prompt"$'\n\n'"Start these review subagents on the diff, one each, and fold what they find into your one review: ${agents:-review-code, review-tests}."
+  fi
 fi
 
 # The factory's own commands (factory-wait-ci) are the run's to call.
