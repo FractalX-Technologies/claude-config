@@ -133,6 +133,7 @@ Everyone else gets it at their next session start. Friends who want their own ch
 
 - [docs/factory.md](docs/factory.md): the factory profile and the reusable workflows that run it in GitHub Actions.
 - [docs/mcp-servers.md](docs/mcp-servers.md): adding an MCP server, and how each registered one signs in and is guarded.
+- [docs/skills.md](docs/skills.md): every skill, by stack, with what it is for (generated: `node scripts/skill-index.mjs`).
 - [docs/adopted-skills.md](docs/adopted-skills.md): skills copied from other authors, their licences and updates.
 - [plugins/core/hooks/README.md](plugins/core/hooks/README.md): every guard hook.
 
