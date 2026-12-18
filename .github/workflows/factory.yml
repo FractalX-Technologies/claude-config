@@ -322,3 +322,13 @@ jobs:
           path: ${{ runner.temp }}/factory
           retention-days: 7
           if-no-files-found: ignore
+
+      # The record holds the stage, verdict, proof, scope, refusals and cost of the run: no file of the repository.
+      - name: Keep the run's record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-record-${{ inputs.stage }}-${{ inputs.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory/*.json
+          retention-days: 90
+          if-no-files-found: ignore

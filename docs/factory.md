@@ -40,6 +40,10 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost. A refusal met
   `FACTORY_REFUSAL_REPEATS` times (3 by default), counted by the rule's reason, is a loop: the summary lists it, and
   an `issue` run comments it on the issue, since what the rule protects needs a person.
+- Each run also leaves a record, `<stage>-<number>.json` beside its summary: stage, status, model, the kit's
+  commit, turns, cost and duration (`null` when the run was cut short, never 0), and for review and qa the verdict,
+  the `factory-prove` line and the `factory-scope` line, with the refusals counted. The workflow keeps it for 90
+  days, as an artifact of every run; the transcript stays opt-in (`keep-transcript`).
 - `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
   aside, since the run that waits is one of them.
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own

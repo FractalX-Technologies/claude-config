@@ -26,7 +26,7 @@ to the owner as a script to run.
 
 ## Phase 3: measure
 
-- [ ] Run record JSON per run in `$FACTORY_OUT` (stage, verdict, proof, scope, refusals, cost or null); owner adds
+- [x] Run record JSON per run in `$FACTORY_OUT` (stage, verdict, proof, scope, refusals, cost or null); owner adds
   the artifact upload to `factory.yml`.
 - [ ] Evals in `claude plugin eval`'s format: `plugins/<plugin>/evals/<skill>/<case>/{prompt.md,graders/}`, a frozen
   `baseline.json` (graders' hash), free checks in `test/evals.test.mjs`, a manual `scripts/eval.mjs` comparing

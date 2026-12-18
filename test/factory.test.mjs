@@ -341,7 +341,7 @@ test('the workflow\'s scripts take every value from the environment, never from 
 });
 
 test('every action is pinned to a commit, and the workflow is only ever called', () => {
-  for (const [file, count] of [[WORKFLOW, 7], [BOARD_WORKFLOW, 1], [CONFLICTS_WORKFLOW, 1]]) {
+  for (const [file, count] of [[WORKFLOW, 8], [BOARD_WORKFLOW, 1], [CONFLICTS_WORKFLOW, 1]]) {
     const uses = [...workflow(file).matchAll(/^\s*(?:- )?uses:\s*(\S+)(.*)$/gm)];
     assert.equal(uses.length, count, file);
     for (const [, action, rest] of uses) {
@@ -994,4 +994,49 @@ test('surfaces.json names only review agents the kit has', () => {
     assert.ok(existsSync(path.join(KIT, 'plugins/core/agents', `${agent}.md`)), agent);
   }
   for (const s of surfaces) assert.ok(s.paths.length > 0, s.agent);
+});
+
+// ── the run record ───────────────────────────────────────────────────────────────────────────────────────────
+// One JSON file per run beside its summary: what measuring the factory over weeks reads, so a cost nobody knows is
+// null, never 0.
+const record = (l, stage, number) => JSON.parse(readFileSync(path.join(l.dir, `out/${stage}-${number}.json`), 'utf8'));
+
+test('a run leaves a record of its stage, cost, turns, refusals and the kit it ran with', () => {
+  const l = lab({ result: [...refused(WALL, 'a'), RESULT] });
+  assert.equal(l.run(RUN, ['issue', '12'], { FACTORY_MODEL: 'opus' }).status, 0);
+  const r = record(l, 'issue', 12);
+  assert.equal(r.stage, 'issue');
+  assert.equal(r.number, 12);
+  assert.equal(r.status, 0);
+  assert.equal(r.model, 'opus');
+  assert.equal(r.turns, 4);
+  assert.equal(r.cost_usd, 0.1234);
+  assert.equal(r.duration_s, 21);
+  assert.deepEqual(r.refusals, [{ n: 1, text: WALL }]);
+  assert.match(r.kit_ref, /^[0-9a-f]{40}$/);
+  assert.equal(r.verdict, null);
+});
+
+test('a qa record holds its verdict, proof and scope, and a run cut short records its cost as unknown', () => {
+  const l = lab({ prs: qaPr(), result: proved('QA: pass') });
+  branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST }, path.join(l.dir, 'work'));
+  assert.equal(l.run(RUN, ['qa', '18']).status, 0);
+  const r = record(l, 'qa', 18);
+  assert.equal(r.verdict, 'pass');
+  assert.match(r.proof, /^FACTORY_PROOF: status=PROVEN/);
+  assert.match(r.scope, /^FACTORY_SCOPE: tests_changed= /);
+  const cut = lab({ result: [], exit: 1 });
+  assert.equal(cut.run(RUN, ['issue', '12']).status, 1);
+  const c = record(cut, 'issue', 12);
+  assert.equal(c.status, 1);
+  assert.equal(c.cost_usd, null);
+  assert.equal(c.turns, null);
+});
+
+test('the workflow keeps every run\'s record, transcript or not, for long enough to see a trend', () => {
+  const yaml = readFileSync(WORKFLOW, 'utf8');
+  const step = yaml.slice(yaml.indexOf('- name: Keep the run\'s record'));
+  assert.match(step, /^- name: Keep the run's record\n {8}if: always\(\)\n {8}uses: actions\/upload-artifact@[0-9a-f]{40} # v[\d.]+\n/);
+  assert.match(step, /\n {10}path: \$\{\{ runner\.temp \}\}\/factory\/\*\.json\n/);
+  assert.match(step, /\n {10}retention-days: 90\n/);
 });

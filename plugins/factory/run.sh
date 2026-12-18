@@ -116,7 +116,8 @@ if [ "$stage" = review ] || [ "$stage" = qa ]; then
     if ! git rev-parse -q --verify "$FACTORY_BASE" > /dev/null 2>&1 && git rev-parse -q --verify "$base" > /dev/null 2>&1; then FACTORY_BASE=$base; fi
     export FACTORY_BASE
   fi
-  prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$("$here/bin/factory-scope" 2> /dev/null || echo 'FACTORY_SCOPE: unknown')\`"
+  scope=$("$here/bin/factory-scope" 2> /dev/null || echo 'FACTORY_SCOPE: unknown')
+  prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$scope\`"
   if [ "$stage" = review ]; then
     agents=$(node "$here/lib/surfaces.mjs" 2> /dev/null | paste -sd, - | sed 's/,/, /g')
     prompt="$prompt"$'\n\n'"Start these review subagents on the diff, one each, and fold what they find into your one review: ${agents:-review-code, review-tests}."
@@ -132,6 +133,11 @@ claude -p "$prompt" --model "${FACTORY_MODEL:-sonnet}" --permission-mode "$mode"
 
 # A transcript cut short holds lines that are not JSON: read what parses, so a failed run still gets its summary.
 lines() { jq -R -r "fromjson? | $1" "$transcript" 2>/dev/null || true; }
+# A command that ends in the background after the run adds a result line of its own: the turns and the time add
+# up, and the last line's cost is the total. A run cut short has none: unknown, not zero.
+stats=$(jq -R -s -c '[split("\n")[] | fromjson? | select(.type == "result")]
+  | if length > 0 then {turns: (map(.num_turns) | add), cost_usd: last.total_cost_usd, duration_s: (map(.duration_ms) | add / 1000 | floor)}
+    else {turns: null, cost_usd: null, duration_s: null} end' "$transcript" 2> /dev/null || echo '{"turns":null,"cost_usd":null,"duration_s":null}')
 refusals=$(lines 'select(.type == "user") | .message.content[]? | select(.type == "tool_result" and .is_error == true)
   | (.content | if type == "array" then map(.text? // "") | join(" ") else tostring end)
   | select(test("DENIED|has been denied")) | gsub("\n"; " ") | .[0:240]')
@@ -157,11 +163,7 @@ loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c |
     echo
   fi
   echo "### Run"
-  # A command that ends in the background after the run adds a result line of its own: the turns and the time
-  # add up, and the last line's cost is the total.
-  jq -R -s -r '[split("\n")[] | fromjson? | select(.type == "result")] | select(length > 0)
-    | "turns=\(map(.num_turns) | add) cost=$\(last.total_cost_usd) duration=\(map(.duration_ms) | add / 1000 | floor)s"' \
-    "$transcript" 2> /dev/null || true
+  jq -r 'select(.turns != null) | "turns=\(.turns) cost=$\(.cost_usd) duration=\(.duration_s)s"' <<< "$stats"
 } > "$summary"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
 cat "$summary"
@@ -216,6 +218,17 @@ if [ "$stage" = qa ]; then
     gh pr comment "$number" --body-file "$comment" > /dev/null || echo "run.sh: the comment on pull request #$number could not be posted." >&2
   fi
 fi
+
+# The run's record, beside its summary: what measuring the factory over many runs reads.
+jq -n --arg stage "$stage" --argjson number "$number" --argjson status "$status" --argjson stats "$stats" \
+  --arg model "${FACTORY_MODEL:-sonnet}" --arg kit "$(git -C "$here" rev-parse HEAD 2> /dev/null)" \
+  --arg verdict "${verdict:-}" --arg proof "${proof:-}" --arg scope "${scope:-}" --arg refusals "$refusals" \
+  '{stage: $stage, number: $number, status: $status, model: $model, kit_ref: (if $kit == "" then null else $kit end)}
+   + $stats
+   + {verdict: (if $verdict == "" then null else $verdict end), proof: (if $proof == "" then null else $proof end),
+      scope: (if $scope == "" then null else $scope end),
+      refusals: ($refusals | split("\n") | map(select(. != "")) | group_by(.) | map({n: length, text: .[0]}) | sort_by(-.n))}' \
+  > "$out/$stage-$number.json" || echo "run.sh: the run's record could not be written." >&2
 
 [ "$status" -eq 0 ] || exit "$status"
 [ "$finished" = false ]
