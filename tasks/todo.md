@@ -67,6 +67,9 @@ to the owner as a script to run.
   The rerun of that job failed too, in another test ("an install from before the plugin folders is relinked…"):
   `ENOENT … readlink …/.claude/skills/flow-knowledge`, another core skill the install didn't link. Ruled out by
   reading: the hook tests, the factory tests' git fixtures, `factory-prove`, the eval runner, the bootstrap tests
-  and the installer's own `rm`/`mv`. Suspected: another test file running in parallel touches the real kit. Find it with
+  and the installer's own `rm`/`mv`. A third failure on `384d4ad` ("install keeps the user settings…"). Locally
+  (macOS) the suite passes, and an `fs.watch` of `plugins/` over a whole run saw no change at all: nothing writes
+  the kit. Next: in the macOS CI job, print `ls plugins/core/skills` and the `links()` output when an install test
+  fails, and try `node --test --test-concurrency=1` there. Find it with
   `node --test --test-concurrency=1` vs the default, or by watching the file during the suite.
 
