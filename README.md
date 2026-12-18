@@ -115,15 +115,17 @@ git commit -am "feat(skills): …" && git push
 ```
 
 A change to how a skill or agent behaves is measured with its eval cases (`plugins/<plugin>/evals/<skill or
-agent>/<case>/`: a `prompt.md` and LLM graders), before and after the change, on your own Claude account:
+agent>/<case>/`: a `prompt.md` and LLM graders). Write the case first, then compare `main` with your working tree,
+on your own Claude account (about $0.30 a run of a case):
 
 ```bash
-claude plugin eval plugins/core --ablation none --runs 2 --no-publish --trust-plugin --max-cost-usd 3
+node scripts/eval.mjs core --runs 2          # --case <glob>, --base <ref>, --band 0.1, --max-cost-usd 3
 ```
 
-`--no-publish` keeps the report on this machine (the default publishes it to claude.ai). A change that doesn't move
-the score isn't worth making; the case stays, as a guard. Results go to `plugins/<plugin>/evals/results/`, which git
-ignores.
+Both arms grade the working tree's cases, so only the skill differs. Each case comes out `better`, `worse` (exit 1)
+or `inconclusive`: a delta inside the runs' own spread, or under `--band`, is noise. A change that isn't `better`
+isn't worth making; the case stays, as a guard. Reports stay on this machine (`--no-publish`), in
+`plugins/<plugin>/evals/results/`, which git ignores. `test/evals.test.mjs` checks every case's shape for free.
 
 Everyone else gets it at their next session start. Friends who want their own changes: fork the repo and clone the fork.
 

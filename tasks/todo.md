@@ -28,7 +28,7 @@ to the owner as a script to run.
 
 - [x] Run record JSON per run in `$FACTORY_OUT` (stage, verdict, proof, scope, refusals, cost or null); owner adds
   the artifact upload to `factory.yml`.
-- [ ] Evals in `claude plugin eval`'s format (done: the layout, the first case `plugins/core/evals/review-code/comment-tells`, the README command, and the free checks in `test/evals.test.mjs`; left: the baseline and the runner): `plugins/<plugin>/evals/<skill>/<case>/{prompt.md,graders/}`, a frozen
+- [ ] Evals in `claude plugin eval`'s format (done: the layout, the first case `plugins/core/evals/review-code/comment-tells`, the README command, and the free checks in `test/evals.test.mjs`, and `scripts/eval.mjs` comparing the base with the working tree; left: trigger evals per skill and `meta-writing`'s "Prove it with an eval"): `plugins/<plugin>/evals/<skill>/<case>/{prompt.md,graders/}`, a frozen
   `baseline.json` (graders' hash), free checks in `test/evals.test.mjs`, a manual `scripts/eval.mjs` comparing
   `main` with the working tree (noise band → inconclusive, every tag gated, held-out cases). Always
   `--no-publish` (the default publishes the report to claude.ai). Spike first: does sign-in survive a temporary
