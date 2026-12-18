@@ -10,6 +10,9 @@ license: MIT
 metadata:
   author: LottieFiles
   version: "1.0.0"
+  source: https://github.com/LottieFiles/motion-design-skill
+  source-path: skills/motion-design
+  source-commit: b6606e101601ef027f01729a7289e97c329ad0cd
 ---
 
 # Motion Design Skill

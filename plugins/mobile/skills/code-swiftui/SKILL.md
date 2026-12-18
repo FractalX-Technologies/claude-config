@@ -4,6 +4,10 @@ description: Comprehensively reviews SwiftUI code for best practices on modern A
 license: MIT
 metadata:
   version: "1.1"
+  author: Paul Hudson
+  source: https://github.com/twostraws/SwiftUI-Agent-Skill
+  source-path: swiftui-pro
+  source-commit: be297ff80dddec529af1f9b1f1f114aab6c9d11c
 ---
 
 Review Swift and SwiftUI code for correctness, modern API usage, and adherence to project conventions. Report only genuine problems - do not nitpick or invent issues.

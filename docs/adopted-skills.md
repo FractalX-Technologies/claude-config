@@ -2,9 +2,9 @@
 
 Skills copied from other authors, with their licences, what was changed here, and how they are kept current.
 
-- Some skills are adapted from public MIT-licensed skills (for example `code-nestjs` by Jeffallan, `motion-design`
-  by LottieFiles, `diagram-design` by Cathryn Lavery); each `SKILL.md` keeps its license and author in its
-  frontmatter. Everything else is under the [MIT license](../LICENSE).
+- Some skills are adapted from public MIT-licensed skills (for example `code-nestjs` by Jeffallan, `code-swiftui` by
+  Paul Hudson, `motion-design` by LottieFiles, `diagram-design` by Cathryn Lavery); each `SKILL.md` keeps its license,
+  author and source in its frontmatter. Everything else is under the [MIT license](../LICENSE).
 - The `aws` stack is the default skills of the [Agent Toolkit for AWS](https://github.com/aws/agent-toolkit-for-aws)
   (Amazon Web Services, Apache-2.0), copied from its repository; its [`LICENSE`](../plugins/aws/LICENSE) and
   [`NOTICE`](../plugins/aws/NOTICE) are beside them. Changed here: each `SKILL.md` records its source and gets a
@@ -21,6 +21,10 @@ Skills copied from other authors, with their licences, what was changed here, an
   the audit folder and the long Delivery Gate report, and lets the app's design system win; the contrast checker's
   MCP server is left out; three words are reworded for the content test. Not adopted: `antislop-pixel`,
   `antislop-layoutmobile`, `antislop-code` and the installer CLI.
+- `mobile-app-ui-design` (in `mobile`) is [ceorkm/mobile-app-ui-design](https://github.com/ceorkm/mobile-app-ui-design)
+  at `4c67a0e`. Its repository has no `LICENSE` file: only its README says MIT. Its one later commit adds a line
+  that suggests installing another of the author's skills with `npx`, which this copy leaves out; changed here: the
+  README's badge no longer links a `LICENSE` that isn't there.
 - An adopted skill is a copy that nothing updates by itself. Ask Claude whether a skill has an update: the
   `meta-skill-updates` skill compares each copy with its source (`check.sh`, through `gh`) and merges a newer
   version in, with this config's changes kept. A copy with no source in its frontmatter is listed as `unknown`.

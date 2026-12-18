@@ -12,6 +12,9 @@ metadata:
   scope: implementation
   output-format: code
   related-skills: code-typescript, code-postgres, code-playwright
+  source: https://github.com/Jeffallan/claude-skills
+  source-path: plugin/skills/nestjs-expert
+  source-commit: c9bb2629ec459c49b430308110e998b175781367
 ---
 
 # NestJS Expert

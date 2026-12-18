@@ -1,6 +1,12 @@
 ---
 name: mobile-app-ui-design
 description: Design high-quality mobile app UI/UX screens, flows, and components. Use this skill whenever the user asks to design a mobile app screen, create app mockups, build mobile UI components, improve an existing mobile app design, create onboarding flows, design mobile navigation, or requests any mobile-first interface work. Also trigger when the user mentions app design, mobile UI, mobile UX, screen design, app mockups, wireframes, or wants to build React Native / Flutter / SwiftUI style interfaces as visual prototypes. Even if the user just says "design an app" or "make this screen look better", use this skill.
+license: MIT
+metadata:
+  author: ceorkm
+  source: https://github.com/ceorkm/mobile-app-ui-design
+  source-path: .
+  source-commit: 4c67a0e71727b6afaaafbcbb1b11c7660de5fac9
 ---
 
 # Mobile App UI/UX Design Skill
