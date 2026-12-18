@@ -756,6 +756,40 @@ test('update waits for its interval when one is set, and never pulls over local 
   assert.equal(readFileSync(path.join(friend, 'README.md'), 'utf8'), 'a local edit\n');
 });
 
+// ── bootstrap ──────────────────────────────────────────────────────────────────────────────────────
+// `curl … | bash -s -- <flags>`: the script arrives on stdin, the way a new developer runs it.
+const bootstrap = (h, env, args = []) => spawnSync('bash', ['-s', '--', ...args],
+  { input: readFileSync(path.join(KIT, 'scripts/bootstrap.sh'), 'utf8'), encoding: 'utf8', env: envFor(h, env) });
+
+test('bootstrap clones the kit and installs it with the flags given, and a second run installs the same clone', () => {
+  const { friend } = published();
+  const h = home();
+  const kit = path.join(h, '.claude-config');
+  const env = { CLAUDE_CONFIG_REPO: path.join(path.dirname(friend), 'origin.git') };
+  const r = bootstrap(h, env, ['--stacks', 'backend']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(path.join(kit, '.git')), 'no clone in ~/.claude-config');
+  assert.equal(linkOf(h, 'hooks'), path.join(kit, CORE, 'hooks'));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8')).stacks, ['backend']);
+
+  const again = bootstrap(h, env);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /already cloned/);
+  assert.equal(linkOf(h, 'hooks'), path.join(kit, CORE, 'hooks'));
+});
+
+test('bootstrap leaves a folder that is not a clone as it was, and installs nothing', () => {
+  const h = home();
+  const kit = path.join(h, 'mine');
+  mkdirSync(kit);
+  writeFileSync(path.join(kit, 'notes.md'), 'mine\n');
+  const r = bootstrap(h, { CLAUDE_CONFIG_KIT: kit, CLAUDE_CONFIG_REPO: path.join(h, 'nowhere.git') });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not a clone of claude-config/);
+  assert.deepEqual(readdirSync(kit), ['notes.md']);
+  assert.ok(!existsSync(path.join(h, '.claude/hooks')), 'installed anyway');
+});
+
 // The knowledge-base hooks find the clone through the state file, so the choice must survive the auto-update.
 test('--knowledge remembers the clone as written, ~ included; a run with no flag keeps it, and none forgets it', () => {
   const h = home();

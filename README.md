@@ -31,6 +31,14 @@ name the organisation that hosts it: `test/content.test.mjs` fails on either.
 Needs macOS or Linux, `git`, `jq` and Node 20+ (the hooks use them; without `jq` every guard is off).
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/FractalX-Technologies/claude-config/main/scripts/bootstrap.sh | bash
+```
+
+It clones the repo into `~/.claude-config` (`CLAUDE_CONFIG_KIT` for another folder) and runs `install.sh`; flags go
+after `bash -s --` (`… | bash -s -- --stacks web,backend`). A folder there that isn't a clone is left alone. By
+hand, the same:
+
+```bash
 git clone https://github.com/FractalX-Technologies/claude-config.git ~/.claude-config
 ~/.claude-config/install.sh
 ```
