@@ -1,8 +1,8 @@
 // protect-tests: deleting, moving away or skipping a test needs the user's OK.
 
 import { askOrDeny, contentAfter, contentBefore, readPayload } from './edit.mjs';
+import { TEST_FILE } from './test-files.mjs';
 
-const TEST_FILE = /(^|\/)((test|tests|__tests__|commonTest|androidUnitTest|androidInstrumentedTest|iosTest|e2e)\/|maestro\/flows\/)|(Test|Tests|Spec)\.(kt|swift|cs)$|\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs|mts)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$/;
 
 // Markers that switch a test off or narrow a run to one test, per framework.
 const SKIP_MARKERS = [
