@@ -1,0 +1,7 @@
+{
+  "name": "antislop",
+  "description": "Anti-slop rules for UI, product copy and accessibility, adopted from anti-slop, with this config's overrides.",
+  "dependencies": [
+    "core"
+  ]
+}

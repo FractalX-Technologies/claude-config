@@ -205,21 +205,23 @@ test('--stacks links the skills of core, local and the chosen stacks only, and r
 // One machine's tools (the local AI lab) stay out of every other developer's sessions unless that machine names them.
 test('an opt-in stack is left out of all, and `all,<it>` links it and keeps every other stack, remembered', () => {
   const lab = stacks().filter((p) => optIn(p));
-  assert.deepEqual(lab, ['lab'], 'the opt-in stacks changed');
+  assert.deepEqual(lab, ['antislop', 'lab'], 'the opt-in stacks changed');
   const others = defaultStacks();
   const h = home();
   install(h);
   assert.deepEqual(linkedPlugins(h), [...BASE, ...others].sort());
 
-  install(h, ['--stacks', 'all,lab']);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort());
-  assert.equal(linkedSkills(h, 'lab'), skillsOf('lab'));
-  assert.deepEqual(JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8')).stacks, ['all', 'lab']);
-  install(h, ['--quiet']);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...stacks()].sort(), 'a run with no flag forgot the choice');
+  for (const it of lab) {
+    install(h, ['--stacks', `all,${it}`]);
+    assert.deepEqual(linkedPlugins(h), [...BASE, ...others, it].sort(), it);
+    assert.equal(linkedSkills(h, it), skillsOf(it));
+    assert.deepEqual(JSON.parse(readFileSync(path.join(h, '.claude/claude-config.json'), 'utf8')).stacks, ['all', it]);
+    install(h, ['--quiet']);
+    assert.deepEqual(linkedPlugins(h), [...BASE, ...others, it].sort(), `a run with no flag forgot ${it}`);
 
-  install(h, ['--stacks', 'all']);
-  assert.deepEqual(linkedPlugins(h), [...BASE, ...others].sort(), 'the opt-in stack stayed linked');
+    install(h, ['--stacks', 'all']);
+    assert.deepEqual(linkedPlugins(h), [...BASE, ...others].sort(), `${it} stayed linked`);
+  }
 });
 
 // ── profiles ─────────────────────────────────────────────────────────────────────────────────────────

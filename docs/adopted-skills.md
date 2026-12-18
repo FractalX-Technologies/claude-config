@@ -14,6 +14,13 @@ Skills copied from other authors, with their licences, what was changed here, an
   repository with its [`LICENSE`](../plugins/seo/LICENSE) beside them. Changed here: each `SKILL.md` records its source
   and gets a Project overrides section, nine descriptions gain the sentence that says when to use them, and one
   example in `local-seo` is reworded for the content test.
+- The opt-in `antislop` stack is four skills of [anti-slop](https://github.com/miqdadbadjuber/anti-slop) (MIT): the
+  core rules, copywriting, UI and accessibility, with its [`LICENSE`](../plugins/antislop/LICENSE) beside them and
+  the `LICENSE-web-quality-skills` its UI and accessibility skills carry. Changed here: each `SKILL.md` records its
+  source and drops `allowed-tools`; a Project overrides section switches off the mode question, its settings file,
+  the audit folder and the long Delivery Gate report, and lets the app's design system win; the contrast checker's
+  MCP server is left out; three words are reworded for the content test. Not adopted: `antislop-pixel`,
+  `antislop-layoutmobile`, `antislop-code` and the installer CLI.
 - An adopted skill is a copy that nothing updates by itself. Ask Claude whether a skill has an update: the
   `meta-skill-updates` skill compares each copy with its source (`check.sh`, through `gh`) and merges a newer
   version in, with this config's changes kept. A copy with no source in its frontmatter is listed as `unknown`.

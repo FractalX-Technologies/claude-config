@@ -43,6 +43,10 @@
     {
       "name": "lab",
       "source": "./plugins/lab"
+    },
+    {
+      "name": "antislop",
+      "source": "./plugins/antislop"
     }
   ]
 }

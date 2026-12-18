@@ -7,7 +7,7 @@ Install it once and it keeps itself up to date.
 ## What's inside
 
 The content lives in plugin folders, `plugins/<name>/`: `core` (what every session gets), `local` (a person at the
-keyboard) and one per stack (`mobile`, `web`, `backend`, `infra`, `aws`, `seo`, and `lab`, opt-in). A new skill goes in the plugin of whoever needs
+keyboard) and one per stack (`mobile`, `web`, `backend`, `infra`, `aws`, `seo`, and the opt-in `lab` and `antislop`). A new skill goes in the plugin of whoever needs
 it. Rules, agents and hooks stay whole in `core`: each folder is one link, rules point at each other by relative
 path, and the hooks share `lib/`.
 
@@ -48,14 +48,14 @@ Then restart Claude Code, check `/hooks`, and write your stack in `~/.claude/per
 Every install links the skills of `core` and `local`, and of every stack. To link only some stacks' skills:
 
 ```bash
-~/.claude-config/install.sh --stacks web,backend   # mobile, web, backend, infra, aws, seo, lab · all (the default) · none
+~/.claude-config/install.sh --stacks web,backend   # mobile, web, backend, infra, aws, seo, lab, antislop · all (the default) · none
 ```
 
 The `aws` stack adds 27 skills, and each skill's description is read in every session: leave it out where nobody
 builds on AWS.
 
-An opt-in stack (an `OPT-IN.md` in its folder; today `lab`, for the machine that runs a local AI lab) is no part of
-`all`: name it on top, `--stacks all,lab`.
+An opt-in stack (an `OPT-IN.md` in its folder; today `lab`, for the machine that runs a local AI lab, and `antislop`, the anti-slop rules for whoever builds UI
+and writes its copy) is no part of `all`: name it on top, `--stacks all,lab` or `--stacks all,antislop`.
 
 The choice is kept in `~/.claude/claude-config.json`, so the automatic update respects it. Rules aren't part of it:
 each one loads only with the files its `paths:` names.

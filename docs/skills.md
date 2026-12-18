@@ -37,6 +37,19 @@ For a person at the keyboard: step-by-step and overnight work, handoff, device, 
 | `think-fool` | Challenge a plan, decision or proposal with structured critical reasoning - devil's advocate, pre-mortem, red team, evidence audit - and end with a stronger position. |
 | `think-grill` | Interview the user in rounds about a plan, design or decision until nothing is left assumed, each question with a recommended answer. |
 
+## `antislop` (opt-in)
+
+Anti-slop rules for UI, product copy and accessibility, adopted from anti-slop, with this config's overrides.
+
+Left out of `all`: install it with `--stacks all,antislop`.
+
+| Skill | What it is for |
+|---|---|
+| `antislop` | Anti Slop: Rules for AI Coding Agents. |
+| `antislop-copywriting` | Copy and text skill for antislop. |
+| `antislop-human` | Human and accessibility skill for antislop. |
+| `antislop-ui` | UI and visual skill for antislop. |
+
 ## `aws`
 
 Building and operating on AWS: the skills of the Agent Toolkit for AWS, adopted.
