@@ -44,6 +44,10 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   commit, turns, cost and duration (`null` when the run was cut short, never 0), and for review and qa the verdict,
   the `factory-prove` line and the `factory-scope` line, with the refusals counted. The workflow keeps it for 90
   days, as an artifact of every run; the transcript stays opt-in (`keep-transcript`).
+- `plugins/factory/bin/factory-report <folder>` sums the records found under a folder (as `gh run download` lays out
+  the `factory-record-*` artifacts): runs, failures, cost and median turns per stage, QA verdicts and proofs,
+  scope, and the rules that refused the most. The `flow-factory-tune` skill downloads them, reads the report and
+  proposes changes; it applies none.
 - `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
   aside, since the run that waits is one of them.
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own

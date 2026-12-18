@@ -33,7 +33,7 @@ to the owner as a script to run.
   `main` with the working tree (noise band → inconclusive, every tag gated, held-out cases). Always
   `--no-publish` (the default publishes the report to claude.ai). Spike first: does sign-in survive a temporary
   `CLAUDE_CONFIG_DIR`? First suite: trigger evals per skill. `meta-writing` gains "Prove it with an eval".
-- [ ] Scorers (`plugins/factory/scorers/<slug>/scorer.md`, Warp's frontmatter subset) and a `flow-factory-tune`
+- [x] (Done as `factory-report`, free and deterministic, instead of LLM scorers that cost on every run.) Scorers (`plugins/factory/scorers/<slug>/scorer.md`, Warp's frontmatter subset) and a `flow-factory-tune`
   skill that proposes rule changes from the run records, never applies them.
 
 ## Phase 4: adopt and tidy
