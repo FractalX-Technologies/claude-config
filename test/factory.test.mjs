@@ -852,3 +852,34 @@ test('factory-prove touches nothing in a tree with uncommitted changes, and chec
   assert.match(b.last(b.prove('--fails-with', 'creme-brulee')), /status=PROVEN/);
   assert.match(b.last(b.prove('--fails-with', 'nothing-like-this')), /status=NOT_PROVEN reason=red-not-as-expected/);
 });
+
+// ── refusals that repeat ─────────────────────────────────────────────────────────────────────────────────────
+// A run refused again and again by the same guard is not converging: it spends its budget on one wall.
+const refused = (text, id) => [
+  { type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: `try ${id}` } }] } },
+  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content: text }] } },
+];
+const WALL = 'DENIED: writing .github/workflows/ci.yml is part of the guardrails.';
+
+test('the same refusal three times is a loop: the summary says so, and the issue is told what blocked', () => {
+  const l = lab({ result: [...refused(WALL, 'a'), ...refused(WALL, 'b'), ...refused(WALL, 'c'), RESULT] });
+  assert.equal(l.run(RUN, ['issue', '12']).status, 0);
+  const summary = readFileSync(path.join(l.dir, 'out/issue-12.md'), 'utf8');
+  assert.match(summary, /### Loops\n- 3× DENIED: writing \.github\/workflows\/ci\.yml/);
+  assert.ok(l.gh().some((call) => /^issue comment 12 --body-file /.test(call)), l.gh().join('\n'));
+  const told = readFileSync(path.join(l.dir, 'out/issue-12.loops.md'), 'utf8');
+  assert.match(told, /refused 3 times/);
+  assert.match(told, /ci\.yml/);
+});
+
+test('refusals that differ, or repeat fewer times than the limit, are no loop', () => {
+  const l = lab({ result: [...refused(WALL, 'a'), ...refused(WALL, 'b'), ...refused('DENIED: another rule.', 'c'), RESULT] });
+  assert.equal(l.run(RUN, ['issue', '12']).status, 0);
+  const summary = readFileSync(path.join(l.dir, 'out/issue-12.md'), 'utf8');
+  assert.match(summary, /### Refusals\n- DENIED: writing/);
+  assert.doesNotMatch(summary, /### Loops/);
+  assert.ok(!l.gh().some((call) => call.startsWith('issue comment')), l.gh().join('\n'));
+  const two = lab({ result: [...refused(WALL, 'a'), ...refused(WALL, 'b'), RESULT] });
+  assert.equal(two.run(RUN, ['issue', '12'], { FACTORY_REFUSAL_REPEATS: '2' }).status, 0);
+  assert.match(readFileSync(path.join(two.dir, 'out/issue-12.md'), 'utf8'), /### Loops\n- 2× /);
+});

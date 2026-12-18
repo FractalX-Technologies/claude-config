@@ -37,7 +37,9 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   with its base, never rebased), `comment` (a `/factory` comment answered or carried out) and `qa` (a pull request
   tested against its issue, with no edit tool: ready for a person, or a review of what failed). Only `review` and
   `qa` post a review, since a review is what starts `respond`. The issue's text reaches the prompt as a quote. Each run has a spending cap
-  (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost.
+  (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost. A refusal met
+  `FACTORY_REFUSAL_REPEATS` times (3 by default), counted by the rule's reason, is a loop: the summary lists it, and
+  an `issue` run comments it on the issue, since what the rule protects needs a person.
 - `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
   aside, since the run that waits is one of them.
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own

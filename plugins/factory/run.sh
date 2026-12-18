@@ -103,6 +103,13 @@ claude -p "$prompt" --model "${FACTORY_MODEL:-sonnet}" --permission-mode "$mode"
 
 # A transcript cut short holds lines that are not JSON: read what parses, so a failed run still gets its summary.
 lines() { jq -R -r "fromjson? | $1" "$transcript" 2>/dev/null || true; }
+refusals=$(lines 'select(.type == "user") | .message.content[]? | select(.type == "tool_result" and .is_error == true)
+  | (.content | if type == "array" then map(.text? // "") | join(" ") else tostring end)
+  | select(test("DENIED|has been denied")) | gsub("\n"; " ") | .[0:240]')
+# The same refusal again and again is a run spending its budget on one wall; it is counted by its first words, the
+# rule's reason, so the command that met it may differ each time.
+loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c | sort -rn \
+  | awk -v n="${FACTORY_REFUSAL_REPEATS:-3}" '$1 >= n { c = $1; sub(/^ *[0-9]+ /, ""); printf "- %d× %s\n", c, $0 }')
 {
   echo "## Factory: $stage #$number"
   echo
@@ -113,10 +120,13 @@ lines() { jq -R -r "fromjson? | $1" "$transcript" 2>/dev/null || true; }
     | "- \(.name): \((.input.command // .input.file_path // .input.pattern // "") | tostring | gsub("\n"; " ⏎ ") | .[0:240])"'
   echo
   echo "### Refusals"
-  lines 'select(.type == "user") | .message.content[]? | select(.type == "tool_result" and .is_error == true)
-    | (.content | if type == "array" then map(.text? // "") | join(" ") else tostring end)
-    | select(test("DENIED|has been denied")) | "- " + (gsub("\n"; " ") | .[0:240])'
+  [ -z "$refusals" ] || sed 's/^/- /' <<< "$refusals"
   echo
+  if [ -n "$loops" ]; then
+    echo "### Loops"
+    echo "$loops"
+    echo
+  fi
   echo "### Run"
   # A command that ends in the background after the run adds a result line of its own: the turns and the time
   # add up, and the last line's cost is the total.
@@ -126,6 +136,14 @@ lines() { jq -R -r "fromjson? | $1" "$transcript" 2>/dev/null || true; }
 } > "$summary"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
 cat "$summary"
+
+# An issue run that met one wall again and again says so where the person who filed it reads: the guard's reason
+# is what they have to act on (a file only they may change, a permission the run lacks).
+if [ "$stage" = issue ] && [ -n "$loops" ]; then
+  printf 'This run was refused %s times by the same rule, so it may have stopped short of the task:\n\n%s\n\nWhat the rule protects needs a person: change it yourself, or say in the issue how the run should go around it.\n' \
+    "$(head -1 <<< "$loops" | sed -E 's/^- ([0-9]+)× .*/\1/')" "$loops" > "$out/$stage-$number.loops.md"
+  gh issue comment "$number" --body-file "$out/$stage-$number.loops.md" > /dev/null || echo "run.sh: the comment on issue #$number could not be posted." >&2
+fi
 
 # The update and qa stages' last message goes on the pull request for them, marked with the commit it was about.
 comment="$out/$stage-$number.comment.md"
