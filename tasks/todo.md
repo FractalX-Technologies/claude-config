@@ -70,6 +70,8 @@ to the owner as a script to run.
   and the installer's own `rm`/`mv`. A third failure on `384d4ad` ("install keeps the user settings…"). Locally
   (macOS) the suite passes, and an `fs.watch` of `plugins/` over a whole run saw no change at all: nothing writes
   the kit. Next: in the macOS CI job, print `ls plugins/core/skills` and the `links()` output when an install test
-  fails, and try `node --test --test-concurrency=1` there. Find it with
+  fails, and try `node --test --test-concurrency=1` there. Done in `266be62`: on a failure, CI shows the kit and
+  reruns `test/install.test.mjs` alone. Green 3 times in a row since (the run and two reruns); read those two
+  steps' output on the next red. Find it with
   `node --test --test-concurrency=1` vs the default, or by watching the file during the suite.
 
