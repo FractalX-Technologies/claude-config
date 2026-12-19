@@ -35,6 +35,19 @@ config. It is loaded after this file.
 - A suite that takes this Mac's keyboard and screen (XCUITest on a Mac app): ask first, saying how long it will hold
   them.
 
+## Orca workers
+
+- The `orchestration` skill comes with Orca, in step with its version: the kit doesn't ship it. Start workers when I
+  ask for them or name an agent, and for a review by another model before a merge.
+- Each worker that changes code gets its own child worktree (`--worktree new-child`), never the shared checkout,
+  and a self-contained spec: the change, what it may edit, the test that proves it (seen red), and the touched
+  suites to run. It commits on its own branch and never pushes.
+- Mechanical work (a rename across files, a migration of call sites, tests from a clear spec) runs on Sonnet
+  (`--model claude-sonnet-5-5`); judgement stays on the session's model.
+- The coordinator merges the workers' branches into one, runs the touched suites and the `verifier` and `critic` on
+  the whole, and then follows § Git: I try it, and it becomes one pull request.
+- A worker writes multiline text to a file, never in a heredoc: Orca's guide says one can hang its shell.
+
 ## Git
 
 - **Commit only after I've tried it.** When a change is done: build it, install it where I try it (device,

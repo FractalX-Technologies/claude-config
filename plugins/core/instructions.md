@@ -73,8 +73,9 @@ Holds in every session: with a person at the keyboard, or with nobody there.
 
 ## Subagents
 
-- Use few: at most 8 in a session. Say the number up front, and do the verification and synthesis yourself (the
-  `subagent-cap` hook enforces it).
+- Use them when the work splits into independent parts or wants a fresh, unanchored read. Say how many and why up
+  front, and do the verification and synthesis yourself. Past 20 in a session the `subagent-cap` hook asks: a guard
+  against a runaway loop, not a budget.
 - Before a pull request, only the ones the change needs: the `verifier` (does it do what was asked, and do its tests
   prove it) and the `critic` (the case against it) for code, the `security-reviewer` for auth, data, Electron main, CI
   or infra, the `parity-checker` for a contract, a screen or the API. Different lenses, on purpose: each catches what

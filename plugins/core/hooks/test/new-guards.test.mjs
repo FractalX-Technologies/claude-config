@@ -186,11 +186,12 @@ test('a guard that would ask refuses in a factory folder, and still asks in a pe
 });
 
 // ── subagent-cap ─────────────────────────────────────────────────────────────────────────────────────
-test('subagent-cap: the first eight per session pass, the ninth asks, other sessions are counted apart', () => {
+// A guard against a runaway loop, not a budget: a session that splits its work may use many.
+test('subagent-cap: the first twenty per session pass, the 21st asks, other sessions are counted apart', () => {
   const env = { TMPDIR: sandbox({}) };
   const spawn = (sid, mode = 'default', extra = {}) =>
     runHook('subagent-cap', { tool_name: 'Agent', session_id: sid, permission_mode: mode, tool_input: {} }, { ...env, ...extra });
-  for (let i = 0; i < 8; i += 1) assert.ok(passes(spawn('s1')), `spawn ${i + 1}`);
+  for (let i = 0; i < 20; i += 1) assert.ok(passes(spawn('s1')), `spawn ${i + 1}`);
   assert.ok(asks(spawn('s1')));
   assert.ok(passes(spawn('s2')));
   assert.equal(spawn('s1', 'bypassPermissions').status, 2);
