@@ -106,7 +106,7 @@ starts local. Phase 1 files issues only, no fixes, for a week.
   and the two scripts. The owner creates it (it leaves a job running on the Mac).
 - [ ] Phase 2: the monitor fixes `code` findings in its worktree and opens a draft PR (needs a rule exception like
   `flow-night`'s); APL's board with a Triage column. Phase 3: Resend (needs a read key), cloud runner.
-- [ ] To talk over with the owner (their idea, 2026-12-19): a module in fractalx-hq that shows what every product
+- [ ] To talk over with the owner (their idea, 2026-12-19): a module in the company's HQ app that shows what every product
   does in one place (errors, logs, analytics, the monitor's findings), built on the same sources or on an open-source
   backend (SigNoz, MIT, OpenTelemetry) that HQ reads.
 
