@@ -20,8 +20,8 @@ counts (outbox rows, sends) go in the snapshot, so a slip shows.
 
 ## The snapshot
 
-Counts and hashes over every table a slice touches, excluding other sessions' rows (their own prefix). Take it
-before the runs, diff it after each run, extend it with each slice's tables. A diff is a failure even when every test
+Counts and hashes over every table the change touches, excluding other sessions' rows (their own prefix). Take it
+before the runs, diff it after each run, extend it as the change reaches more tables. A diff is a failure even when every test
 is green.
 
 ## Reading a run

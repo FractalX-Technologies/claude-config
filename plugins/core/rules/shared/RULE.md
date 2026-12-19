@@ -42,6 +42,7 @@
 |---|---|---|
 | [`testing.md`](references/testing.md) | what counts as a test, required tests per change, protected areas, waivers, done | test files, `maestro/`, `e2e/` |
 | [`ui-testing.md`](references/ui-testing.md) | mobile UI tests with Maestro: one suite, test ids, stable flows, CI | `maestro/`, `TestIds.kt`, mobile screens |
+| [`e2e-data.md`](references/e2e-data.md) | e2e against shared data: throwaway writes, what a test never sends, the before/after snapshot, Playwright selector traps | `e2e/`, `maestro/`, Playwright and Maestro flows |
 | [`security.md`](references/security.md) | sensitive data, redaction, token storage, secrets, authorization, when to stop | auth, tokens, logging, config files |
 | [`api-contract.md`](references/api-contract.md) | OpenAPI, errors, pagination, versioning, formats | API specs, endpoints, DTOs, repositories |
 | [`i18n.md`](references/i18n.md) | string keys (translated apps), placeholders, plurals, right-to-left, numbers and dates | string catalogs, UI code |
