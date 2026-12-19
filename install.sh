@@ -355,6 +355,36 @@ unregister_mcp() {
   done < <(kit_mcp)
 }
 
+# Language servers give Claude a compiler's view (errors as it edits, definitions, references) through Anthropic's
+# official LSP plugins. Each stack names its own in lsp.json, as "plugin<TAB>server<TAB>how to get it". Installing a
+# server is the person's call (global CLAUDE.md § Installs), so a plugin is installed only once its server is on PATH.
+kit_lsp() {
+  local p f
+  [ "$profile" = local ] || return 0
+  for p in $stacks; do
+    f="$kit/plugins/$p/lsp.json"
+    if [ -f "$f" ]; then jq -r 'to_entries[] | "\(.key)\t\(.value.server)\t\(.value.get)"' "$f"; fi
+  done | sort -u
+}
+
+register_lsp() {
+  local wanted have name server get id
+  wanted=$(kit_lsp)
+  [ -n "$wanted" ] || return 0
+  if ! command -v "$claude_cli" >/dev/null 2>&1; then
+    say "  skipped the LSP plugins: the claude CLI isn't on PATH"; return 0
+  fi
+  have=$("$claude_cli" plugin list --json 2>/dev/null </dev/null | jq -r '.[].id' 2>/dev/null || true)
+  while IFS=$'\t' read -r name server get; do
+    id="$name@claude-plugins-official"
+    if printf '%s\n' "$have" | grep -qxF -- "$id"; then continue
+    elif ! command -v "$server" >/dev/null 2>&1; then say "  skipped LSP plugin $name: $server is not installed ($get)"
+    elif "$claude_cli" plugin install "$id" --scope user >/dev/null 2>&1 </dev/null; then say "  installed LSP plugin $name"
+    else say "  could not install LSP plugin $name"
+    fi
+  done <<< "$wanted"
+}
+
 current_settings() { if [ -f "$settings" ]; then cat "$settings"; else echo '{}'; fi; }
 
 install() {
@@ -396,6 +426,7 @@ install() {
              | with_entries(select(.key as $k | $s | has($k) | not)))' | write_settings
   fi
   register_mcp
+  register_lsp
   say "Done. Restart Claude Code and check /hooks."
 }
 

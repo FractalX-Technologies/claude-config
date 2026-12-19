@@ -36,12 +36,19 @@ function install(homeDir, args = [], kit = KIT, env = {}) {
   return r;
 }
 
-// A stand-in for the claude CLI: applies `mcp add-json` and `mcp remove` to the home's .claude.json and logs each call.
+// A stand-in for the claude CLI: applies `mcp add-json` and `mcp remove` to the home's .claude.json, keeps the plugins
+// `plugin install` adds for `plugin list --json`, and logs each call.
 function fakeCli(homeDir) {
   const bin = path.join(homeDir, 'fake-claude');
   writeFileSync(bin, `#!/usr/bin/env bash
 f="$HOME/.claude.json"; [ -f "$f" ] || echo '{}' > "$f"
 echo "$*" >> "$HOME/claude-calls.log"
+p="$HOME/plugins.json"; [ -f "$p" ] || echo '[]' > "$p"
+case "$1 $2 $3" in
+  "plugin list --json") cat "$p"; exit 0 ;;
+  "plugin install "*) [ "$4 $5" = "--scope user" ] || exit 2
+    jq --arg id "$3" '. + [{id: $id, scope: "user", enabled: true}]' "$p" > "$p.tmp" && mv "$p.tmp" "$p"; exit 0 ;;
+esac
 [ "$1 $3 $4" = "mcp --scope user" ] || exit 2
 case "$2" in
   add-json) jq --arg n "$5" --argjson c "$6" '.mcpServers[$n] = $c' "$f" > "$f.tmp" && mv "$f.tmp" "$f" ;;
@@ -554,9 +561,11 @@ test('install registers every MCP server of the plugins for the user, once, and 
   const cli = fakeCli(h);
   install(h, [], KIT, cli);
   assert.deepEqual(userConfigOf(h), { numStartups: 3, mcpServers: { mine, ...kitMcp() } });
-  assert.equal(cliCalls(h).length, Object.keys(kitMcp()).length);
+  // The LSP plugins call the CLI too (plugin list, plugin install): only the MCP calls are counted here.
+  const mcpCalls = () => cliCalls(h).filter((c) => c.startsWith('mcp '));
+  assert.equal(mcpCalls().length, Object.keys(kitMcp()).length);
   install(h, [], KIT, cli);
-  assert.equal(cliCalls(h).length, Object.keys(kitMcp()).length, 'a second run called the CLI again');
+  assert.equal(mcpCalls().length, Object.keys(kitMcp()).length, 'a second run called the CLI again');
 });
 
 // A public OAuth client id and its callback port are part of the entry (what --client-id and --callback-port write).
@@ -834,3 +843,36 @@ test('--knowledge remembers the clone as written, ~ included; a run with no flag
   assert.equal(existsSync(path.join(h, '.claude/claude-config.json')), false);
   assert.equal(run(h, ['--knowledge']).status, 64);
 });
+
+// ── language servers ─────────────────────────────────────────────────────────────────────────────────────────
+
+// A language server gives Claude a compiler's view (errors as it edits, definitions, references) through Anthropic's
+// official LSP plugins. Installing the server itself is the person's call (global CLAUDE.md § Installs): the kit
+// installs a plugin only once its server is on PATH, and says how to get the others.
+test('a stack installs the LSP plugin of each server on PATH, names the command for the others, and never twice', () => {
+  const kit = path.join(tmp('claude-config-kit-'), 'kit');
+  cpSync(KIT, kit, { recursive: true, filter: (p) => !p.includes(`${path.sep}.git`) });
+  writeFileSync(path.join(kit, 'plugins/mobile/lsp.json'), JSON.stringify({
+    'here-lsp': { server: 'here-language-server', get: 'brew install here' },
+    'gone-lsp': { server: 'gone-language-server-nowhere', get: 'brew install gone' },
+  }));
+  const h = home();
+  const bin = path.join(h, 'servers');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'here-language-server'), '#!/bin/sh\n', { mode: 0o755 });
+  const env = { ...fakeCli(h), PATH: `${bin}:${baseEnv.PATH}` };
+
+  const r = install(h, ['--stacks', 'mobile'], kit, env);
+  assert.ok(cliCalls(h).includes('plugin install here-lsp@claude-plugins-official --scope user'), cliCalls(h).join('\n'));
+  assert.ok(!cliCalls(h).some((c) => c.includes('gone-lsp')), 'a plugin was installed without its server');
+  assert.match(r.stdout, /skipped LSP plugin gone-lsp: gone-language-server-nowhere is not installed \(brew install gone\)/);
+
+  const calls = cliCalls(h).length;
+  install(h, ['--stacks', 'mobile'], kit, env);
+  assert.ok(!cliCalls(h).slice(calls).some((c) => c.startsWith('plugin install')), 'an installed plugin was installed again');
+  // A stack left out gets none of them.
+  const other = home();
+  install(other, ['--stacks', 'web'], kit, { ...fakeCli(other), PATH: `${bin}:${baseEnv.PATH}` });
+  assert.ok(!cliCalls(other).some((c) => c.includes('here-lsp')));
+});
+

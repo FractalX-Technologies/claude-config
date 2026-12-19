@@ -1,0 +1,10 @@
+{
+  "typescript-lsp": {
+    "server": "typescript-language-server",
+    "get": "npm install -g typescript-language-server typescript"
+  },
+  "csharp-lsp": {
+    "server": "csharp-ls",
+    "get": "dotnet tool install --global csharp-ls"
+  }
+}

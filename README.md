@@ -21,6 +21,7 @@ path, and the hooks share `lib/`.
 | `plugins/core/agents/` | `~/.claude/agents/` | `critic`, `verifier`, `security-reviewer`, `parity-checker` |
 | `plugins/core/hooks/` | `~/.claude/hooks/` | Guards on every tool call: secrets, dangerous commands, tests, lockfiles, generated files… See [`hooks/README.md`](plugins/core/hooks/README.md) |
 | `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel`, `cloudflare`, `clerk` and `openseo` (each person signs in: [docs/mcp-servers.md](docs/mcp-servers.md)) |
+| `plugins/<stack>/lsp.json` | Anthropic's LSP plugins | The language servers a stack uses (Kotlin and Swift for `mobile`, TypeScript for `web`, TypeScript and C# for `backend`): their official plugin is installed (`claude plugin install … --scope user`) once the server is on PATH; install.sh never installs the server, and names the command for one it lacks. Uninstall leaves them: `claude plugin uninstall <name>`. |
 
 Your own facts (stack, projects, machine, the language Claude answers you in) go in `~/.claude/personal.md`, which
 `~/.claude/CLAUDE.md` imports last and which never leaves your machine. The repo itself is English only and doesn't

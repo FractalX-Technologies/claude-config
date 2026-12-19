@@ -1,0 +1,6 @@
+{
+  "typescript-lsp": {
+    "server": "typescript-language-server",
+    "get": "npm install -g typescript-language-server typescript"
+  }
+}

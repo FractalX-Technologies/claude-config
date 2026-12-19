@@ -1,0 +1,10 @@
+{
+  "kotlin-lsp": {
+    "server": "kotlin-lsp",
+    "get": "brew install JetBrains/utils/kotlin-lsp"
+  },
+  "swift-lsp": {
+    "server": "sourcekit-lsp",
+    "get": "it comes with Xcode"
+  }
+}
