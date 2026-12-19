@@ -22,13 +22,17 @@ Write `tasks/night.md` (rename an old one to `night-<date>.md`):
 - Done when: <the check you run>
 - Decisions: <fork> → <answer>
 - Try it: <screen, what to do, what to see>
+- Touches: <the modules or folders it changes>
+- After: <none | phase n>
 - Status: <filled in at night>
 
 ## Not tonight
 - <what needs the user: a login, a device, a secret, production>
 ```
 
-Ask every open question now, in one `AskUserQuestion` call where you can, until none is left. Then tell the user:
+Two phases are independent when neither comes **After** the other and their **Touches** don't overlap (a shared
+contract, a migration or a lockfile counts as overlap). Ask every open question now, in one `AskUserQuestion` call
+where you can, until none is left. Then tell the user:
 bypass permissions mode, the Mac on power with the lid open and the screen lock off.
 
 **Done when** no phase has an open question and the user gave the go.
@@ -46,6 +50,14 @@ bypass permissions mode, the Mac on power with the lid open and the screen lock 
    4. One commit; the phase's status in `tasks/night.md`, so a summarized session can resume.
 4. A choice cheap to undo: take what a senior colleague would take and note it under Assumptions. Anything that
    needs the user's OK: park it with its exact command and go on with the next phase.
+5. **Independent phases in parallel**, when Orca runs this session (`ORCA_CLI_COMMAND` set, or `orca status`
+   answers): hand each to an Orca worker (the `orchestration` skill, global `CLAUDE.md` › Orca workers), up to four
+   at once, the rest in order. Each worker gets a child worktree of the night's (`--worktree new-child`) and a spec
+   that carries its phase from `tasks/night.md` whole, the Stop time, steps 3.1–3.3, and "commit on your branch,
+   never push, report the commit and the tests you ran". As each reports, merge its branch into the night's branch
+   in phase order, run the touched modules' tests on the merge, and write the phase's status. A merge that
+   conflicts: resolve it when the intent of both sides is plain, otherwise park the later phase with its branch
+   name. Without Orca, every phase runs in order, as above.
 
 ## 3. Morning
 
