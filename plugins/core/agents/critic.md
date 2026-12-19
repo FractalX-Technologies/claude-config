@@ -36,7 +36,13 @@ account of it; don't re-run tests, that is the `verifier`'s job.
   `Result`, authorization in the use case, one client for the API).
 - **Names**: the suffixes and patterns in naming.md and the stack's conventions.
 - **Duplication**: logic, markup, config or a type that now exists twice → extract it.
-- **Escape hatches**: force unwraps, swallowed errors, `println` / `print` / `console.log`, inline colours and sizes.
+- **Escape hatches**: force unwraps, `println` / `print` / `console.log`, inline colours and sizes.
+- **Silent failures** (from Anthropic's `silent-failure-hunter`): for every catch, error callback, fallback and default
+  the change adds, ask what it hides. Flag an empty catch; a catch that only logs and carries on; one broad enough to
+  swallow errors it was never meant for; a `null`, empty list or default returned on failure with nothing logged; `?.`
+  or `??` that skips an operation which should have failed; a retry that gives up without telling anyone; a fallback
+  the task never asked for, or one to a fake outside tests. The user gets a message they can act on (the error
+  `code` decides, shared API contract); the log gets what failed and where, never personal data.
 - **Comments**: why, not what, in a few lines; no `@param` / `@returns` that repeat the signature.
 - **Simpler**: a smaller solution that does the same, or code written for a need that doesn't exist yet: an
   interface, factory or option with exactly one caller. Name it and give the concrete version.
