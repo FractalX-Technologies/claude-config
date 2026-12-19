@@ -109,6 +109,11 @@ jobs:
 - **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (3)
   of the app's pull requests wait, an `issue` run starts no model: it comments why on the issue, to be labelled
   again once one is reviewed. The stages that empty the pile (`respond`, `qa`, `update`) always run.
+- **Progress comment**: every run in a workflow keeps one comment of the app on the issue it works on (a pull
+  request stage, on the issues the pull request closes, or on the pull request when it closes none): each stage's
+  state, its time and a link to its run, QA's verdict, and "Ready for a person" once QA passes
+  (`plugins/factory/progress.sh`). Only the app's own comment is read and edited; a failure to post never fails
+  the run.
 - **Board** (`board: <project number>`, on the `issue`, `respond` and `qa` jobs): a card follows its issue
   (`plugins/factory/move-cards.sh`). `In progress` while an issue or respond run works, `Blocked` when an issue run
   opened no pull request, `Ready for QA` when a respond run ends, then `Ready for HR` (human review) when QA passes,

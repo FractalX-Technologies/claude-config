@@ -24,6 +24,12 @@ mkdir -p "$out"
 transcript="$out/$stage-$number.jsonl"
 summary="$out/$stage-$number.md"
 
+# One comment on the issue follows its runs (progress.sh), in a workflow run only: it links to the run. Its failure
+# never fails the run, and the trap keeps the run's own exit status.
+progress() { if [ -n "${GITHUB_RUN_ID:-}" ]; then "$here/progress.sh" "$stage" "$number" "$1" || true; fi; }
+progress start
+trap 'code=$?; if [ "$code" -eq 0 ]; then progress success; else progress failure; fi' EXIT
+
 # Back-pressure: a pull request QA passed is ready, not a draft, and waits for a person. Past FACTORY_MAX_WAITING
 # of them a new one only adds to a pile nobody is reading, so an issue run starts nothing and says why. The stages
 # that empty the pile (respond, qa, update) always run. Without FACTORY_APP_SLUG the app's pull requests can't be told.

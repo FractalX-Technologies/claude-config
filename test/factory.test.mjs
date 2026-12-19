@@ -112,6 +112,22 @@ esac
 }
 
 // ── run.sh ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// progress.sh keeps the issue's progress comment: run.sh starts it and ends it, in a workflow run only (it links to
+// the run), and a run whose claude failed ends it as failed.
+test('a run in a workflow writes its start and its end on the issue, and a run elsewhere writes nothing', () => {
+  const env = { GITHUB_RUN_ID: '777', GITHUB_REPOSITORY: 'o/r', FACTORY_APP_SLUG: 'factory-app' };
+  const l = lab();
+  assert.equal(l.run(RUN, ['issue', '12'], env).status, 0);
+  const comments = l.gh().filter((c) => c.startsWith('issue comment 12'));
+  assert.equal(comments.length, 2, l.gh().join('\n'));
+  const failed = lab({ exit: 1 });
+  failed.run(RUN, ['issue', '12'], env);
+  assert.match(readFileSync(path.join(failed.dir, 'out', 'progress-12.md'), 'utf8'), /\| Issue → pull request \| failed at/);
+  const local = lab();
+  assert.equal(local.run(RUN, ['issue', '12'], { FACTORY_APP_SLUG: 'factory-app' }).status, 0);
+  assert.deepEqual(local.gh().filter((c) => c.startsWith('issue comment')), []);
+});
+
 test('the issue stage hands Claude the issue as a quote, with its number, title and author', () => {
   const l = lab();
   const r = l.run(RUN, ['issue', '12']);
