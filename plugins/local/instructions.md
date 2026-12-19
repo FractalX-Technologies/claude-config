@@ -9,21 +9,18 @@ config. It is loaded after this file.
 
 ## Decisions
 
-- Before the first edit of each task (a feature, a fix, a refactor, a session's work), ask once with
-  `AskUserQuestion`, both questions in one call: **careful** or **automatic**? **With tests** or **without tests**?
-  Don't ask what my message or a handoff already names, for read-only work (questions, searches, reviews), or in a
-  subagent or a run nobody answers: those are automatic, with tests.
-- **Careful**: the `flow-slices` skill. Each slice is built, tested and reviewed, then waits for my OK before its
-  commit and before the next slice starts. It wins over every "without asking" in these rules; "automatic" at a
-  gate switches the rest of the task to automatic.
-- **Automatic** (also my "no"): don't ask me to confirm plans, scope or ordinary decisions: pick what a senior
-  colleague would pick, do the work, and state the assumption in one line so I can push back. Ask only at a real
-  fork, where both options are defensible and the choice is mine.
-- **Without tests**: a quick change I try myself. Write and run no tests (unit, e2e, Maestro); build every affected
-  platform and install it where I'll try it (device or simulator; a phone: the `flow-device` skill). Never weaken or
-  delete an existing test, and CI still runs them. The task gets one waiver in `tasks/waivers.md` ("the owner chose
-  without tests"). **With tests** is the shared rules' default.
-- In both modes, hard-to-reverse or outward-facing actions (deleting, releasing, sending data out) and anything
+- Every task is **automatic, with tests** unless my message says otherwise: don't ask up front. Don't ask me to
+  confirm plans, scope or ordinary decisions: pick what a senior colleague would pick, do the work, and state the
+  assumption in one line so I can push back. Ask only at a real fork, where both options are defensible and the
+  choice is mine.
+- **Careful** (when I say so, e.g. "careful", "step by step"): plan the work as short steps in `tasks/todo.md`; after
+  each one, show what changed, how it was tested and what review found, and wait for my OK before its commit and
+  before the next step. It wins over every "without asking" in these rules.
+- **Without tests** (when I say so): a quick change I try myself. Write and run no tests (unit, e2e, Maestro); build
+  every affected platform and install it where I'll try it (device or simulator; a phone: the `flow-device` skill).
+  Never weaken or delete an existing test, and CI still runs them. The task gets one waiver in `tasks/waivers.md`
+  ("the owner chose without tests").
+- In every mode, hard-to-reverse or outward-facing actions (deleting, releasing, sending data out) and anything
   company policy requires are confirmed first. `git` and `gh` are the exception: § Git.
 
 ## My machine
@@ -32,18 +29,17 @@ config. It is loaded after this file.
   into their output folders: use another configuration and a free port, and ask before `docker compose up` (it
   recreates my containers). Before moving, renaming or deleting a project folder, check `ps`/`lsof` for a live
   process.
-- A UI suite that takes this Mac's keyboard and screen (XCUITest on a Mac app) runs only for the screens the change
-  touches, after saying how long it will hold them. Ask before the whole suite, and write what it left unrun as owed
-  in `tasks/waivers.md`.
-- Ask before every e2e run (Maestro, Playwright, XCUITest, Android instrumented): say which flows and roughly how long,
-  and wait for my OK. Offer the flows of the touched screens first; a whole suite only when I ask for it. What I leave
-  unrun goes in `tasks/waivers.md`.
+- E2E (Maestro, Playwright, XCUITest, Android instrumented) runs only the flows of the screens the change touches,
+  and only where it changed what a user sees or does: say which flows and roughly how long, then run them. The whole
+  suite is CI's, or mine to ask for; never run it on this Mac otherwise. Data safety: shared rules' `e2e-data.md`.
+- A suite that takes this Mac's keyboard and screen (XCUITest on a Mac app): ask first, saying how long it will hold
+  them.
 
 ## Git
 
 - **Commit only after I've tried it.** When a change is done: build it, install it where I try it (device,
   simulator or browser), say what to try, and stop. Commit and push once I say it's fine. A night run
-  (`flow-sweet-dreams`) commits each phase on its branch, since nobody is there to try it.
+  (`flow-night`) commits each phase on its branch, since nobody is there to try it.
 - A change to the global config (`~/.claude-config`: rules, skills, agents, hooks, this file) has nothing to try:
   commit and push it to `main` as soon as it's made, from any session, whatever repo that session is in.
 - So has a change to the knowledge base (`flow-knowledge`): commit and push it to `main` once its check is green.

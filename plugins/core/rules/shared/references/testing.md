@@ -42,6 +42,10 @@ Say which is true, never skip silently:
 
 ## Required per change
 
+The table is a ceiling, not a target: the fewest tests that prove the change, one per behaviour it adds or fixes. Never
+a test for what the compiler, the framework or an existing test already guarantees, and never the same case twice at
+two levels: a unit test proves the logic, an e2e only the critical flow around it.
+
 | You did | Required |
 |---|---|
 | Fixed a bug | A failing test first, then the fix |
