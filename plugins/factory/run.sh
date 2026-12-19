@@ -62,6 +62,32 @@ if [ "$stage" = comment ]; then
   prompt="$prompt"$'\n\n'"$quote"
 fi
 
+# What reviewers said reaches a model that can push, so only people who may push here get to say it: run.sh fetches
+# the reviews and the open comments on lines, keeps those people's (and the app's own QA review), and quotes them as
+# data. The model is told how many were left out, never what they said, and may not fetch them itself.
+if [ "$stage" = respond ]; then
+  said=$(gh pr view "$number" --json reviews,comments 2> /dev/null) || said='{}'
+  threads=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$number" -f query='
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+        reviewThreads(first: 100) { nodes { isResolved comments(first: 100) { nodes { databaseId author { login } path line body } } } } } } }' 2> /dev/null) || threads='{}'
+  all=$(jq -n --argjson pr "${said:-"{}"}" --argjson t "${threads:-"{}"}" '
+    [($pr.reviews // [])[] | select((.body // "") != "") | {who: .author.login, head: "Review by `\(.author.login)` (\(.state | ascii_downcase)):", body}]
+    + [($pr.comments // [])[] | {who: .author.login, head: "Comment by `\(.author.login)`:", body}]
+    + [($t.data.repository.pullRequest.reviewThreads.nodes // [])[] | select(.isResolved | not) | .comments.nodes[]
+       | {who: .author.login, head: "Comment \(.databaseId) on \(.path) line \(.line // "?") by `\(.author.login)`:", body}]')
+  allowed='[]'
+  for who in $(jq -r '[.[].who] | unique | .[]' <<< "$all"); do
+    if [ "$who" = "${FACTORY_APP_SLUG:-}" ] || [ "$(GH_REPO="${GH_REPO:-}" "$here/may-start.sh" "$who" "${FACTORY_APP_SLUG:-}" 2> /dev/null)" = true ]; then
+      allowed=$(jq -c --arg w "$who" '. + [$w]' <<< "$allowed")
+    fi
+  done
+  quote=$(jq -r --argjson ok "$allowed" '
+    ([.[] | select(.who as $w | $ok | index($w))] | map(.head + "\n\n" + '"$quoted"') | join("\n\n"))
+    + ([.[] | select(.who as $w | $ok | index($w) | not)] | length | if . > 0 then "\n\n(\(.) left out: written by people who cannot push to this repository.)" else "" end)' <<< "$all")
+  prompt="$prompt"$'\n\n'"$quote"
+fi
+
 # A review reads and comments: no edit tool, no mode that accepts edits, no commit and no push. The token is the
 # real lock. No other stage may post a review: a review starts the respond stage, which would then start itself.
 tools=(Bash Read Edit Write Glob Grep) mode=acceptEdits never=('Bash(gh pr review*)')
@@ -73,6 +99,8 @@ if [ "$stage" = qa ]; then
   never=('Bash(git commit*)' 'Bash(git push*)' 'Bash(gh pr review*)' 'Bash(gh pr comment*)' 'Bash(gh pr ready*)')
 fi
 # Bringing a branch up to date is a merge: the commits people reviewed stay the commits on the branch.
+# The respond stage was handed what it may act on: the rest of the conversation is not its to read.
+if [ "$stage" = respond ]; then never+=('Bash(gh pr view*comments*)' 'Bash(gh pr view*reviews*)' 'Bash(gh api*)'); fi
 if [ "$stage" = update ]; then never+=('Bash(git rebase*)' 'Bash(git push*--force*)' 'Bash(git push* -f*)'); fi
 
 # The merge of the base is started here, not by the model: its commands run in a sandbox that may not write some

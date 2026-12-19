@@ -81,7 +81,7 @@ Its nine vectors applied by hand: the factory runs the `claude` CLI from `run.sh
 skill's step 2 alone would report nothing. Clean: B (no event text in a prompt or `run:`), D (no
 `pull_request_target`; a fork's pull request never starts a run), G (no eval of the model's output), I (the gate asks
 the repository who may start a run). To do:
-- [ ] Vector C: the respond stage tells the model to read every review and comment with `gh`, whoever wrote them.
+- [x] Vector C (done, see the commit after this one): the respond stage tells the model to read every review and comment with `gh`, whoever wrote them.
   `run.sh` should fetch them itself, keep only people with write access, and quote them as data like the issue stage.
 - [ ] Vectors F and H: the model's Bash keeps `GH_TOKEN` (contents, pull requests and issues: write, one hour), and
   no network allowlist limits where a command can send it. Bounded by the ruleset (a person's approval merges), the

@@ -36,7 +36,7 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   pull request to changes on its branch and one reply), `update` (a pull request in conflict merged up to date
   with its base, never rebased), `comment` (a `/factory` comment answered or carried out) and `qa` (a pull request
   tested against its issue, with no edit tool: ready for a person, or a review of what failed). Only `review` and
-  `qa` post a review, since a review is what starts `respond`. The issue's text reaches the prompt as a quote. Each run has a spending cap
+  `qa` post a review, since a review is what starts `respond`. The issue's text reaches the prompt as a quote, and so do, in `respond`, the reviews and open comments on lines of people who can push to the repository (and the app's own QA review); the others are counted, never quoted, and that stage may not read them with `gh`. Each run has a spending cap
   (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost. A refusal met
   `FACTORY_REFUSAL_REPEATS` times (3 by default), counted by the rule's reason, is a loop: the summary lists it, and
   an `issue` run comments it on the issue, since what the rule protects needs a person.
