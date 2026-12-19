@@ -26,7 +26,7 @@ shapes. Find yours before changing data access, then follow its section and **Ev
 
 | Backend | How to tell |
 |---|---|
-| **Own API** | server code calls a backend URL through `lib/api.ts` (`import "server-only"`); sign-in with Clerk on the server |
+| **Own API** | server code calls a backend URL through `lib/api.ts` (`import "server-only"`); sign-in on the server (Clerk for the team's own products) |
 | **Supabase** | `@supabase/ssr` clients (usually in `lib/supabase/`); the proxy refreshes the Supabase session |
 
 ## Every app
@@ -48,9 +48,14 @@ shapes. Find yours before changing data access, then follow its section and **Ev
    tests pass.
 10. Server Components, Server Actions and route handlers fetch, forward and render; business logic lives in the
     backend (the own API, or Supabase's SQL and Edge Functions), shared by every client ([thin UI](../shared/RULE.md)).
-11. Where the knowledge base's catalog has the team's web library (`catalog/web-core.yaml`), a web is built on it, at
-    one pinned version: its shadcn kit and console, sign-in, the backend's envelope, Next's config and the Playwright
-    fakes. Something every web needs goes in web-core first, in a release of its own, then into the products.
+11. Where the knowledge base's catalog has the team's web library (`catalog/web-core.yaml`), every web is built on
+    it, the team's own and a client's, at one pinned version: its shadcn kit and console, Next's config and the
+    Playwright setup, and the backend's envelope where the backend is the team's own API. Something every web needs
+    goes in web-core first, in a release of its own, then into the products.
+12. Clerk and web-core's `web-auth` sign in the team's own products only. A product built for a client keeps its
+    users apart, in an identity of its own (Supabase Auth in its own project by default), never in the team's Clerk
+    workspace, even when the team hosts it. The project's `CLAUDE.md` says which it is (`Ownership: own`, or
+    `Ownership: client` with its sign-in); when it says neither, ask before adding or changing sign-in.
 
 ## Own API
 
