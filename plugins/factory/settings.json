@@ -2,6 +2,8 @@
   "permissions": {
     "deny": [
       "Bash(gh pr merge*)",
+      "Bash(*mergePullRequest*)",
+      "Bash(*/pulls/*/merge*)",
       "Bash(gh pr review*--approve*)",
       "Bash(gh release create*)",
       "Bash(gh release edit*)",

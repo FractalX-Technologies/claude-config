@@ -1040,3 +1040,20 @@ test('the workflow keeps every run\'s record, transcript or not, for long enough
   assert.match(step, /\n {10}path: \$\{\{ runner\.temp \}\}\/factory\/\*\.json\n/);
   assert.match(step, /\n {10}retention-days: 90\n/);
 });
+
+// ── merges ───────────────────────────────────────────────────────────────────────────────────────────
+
+// A merge is the owner's. `gh pr merge` is denied, but the run's token reaches the same API through `curl` or a
+// GraphQL call, so every spelling of it is denied too (addyosmani/factory's block-merge does the same).
+// `*` in a permission rule matches any text, `/` included.
+test('the factory denies a merge however it is spelled', () => {
+  const deny = JSON.parse(readFileSync(path.join(KIT, 'plugins/factory/settings.json'), 'utf8')).permissions.deny
+    .filter((r) => r.startsWith('Bash(')).map((r) => new RegExp(`^${r.slice(5, -1).split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`));
+  const denied = (cmd) => deny.some((re) => re.test(cmd));
+  for (const cmd of [
+    'gh pr merge 12 --squash',
+    'curl -X PUT -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/o/r/pulls/12/merge',
+    "curl -s https://api.github.com/graphql -d '{\"query\":\"mutation { mergePullRequest(input: {pullRequestId: \\\"x\\\"}) { clientMutationId } }\"}'",
+  ]) assert.ok(denied(cmd), `not denied: ${cmd}`);
+  assert.ok(!denied('gh pr view 12 --json mergeable'), 'reading a pull request is denied too');
+});
