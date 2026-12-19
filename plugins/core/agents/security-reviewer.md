@@ -1,5 +1,5 @@
 ---
-name: review-security
+name: security-reviewer
 description: Reviews a change against the security rules - auth and tokens, authorization and data scoping, personal data in logs, Electron main/preload/IPC/packaging, Next.js server code, CI workflows and Terraform. Use before opening a pull request that touches any of these. Read-only; returns findings by severity.
 tools: Read, Glob, Grep, Bash
 model: inherit

@@ -65,8 +65,8 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   size against `FACTORY_MAX_LINES` (400). Both stages read those first; QA fails a changed test or a lost assertion
   the issue did not ask for.
 - `plugins/factory/surfaces.json` picks the review subagents of the `review` stage from what the change touches:
-  `review-code` and `review-tests` always, `review-security` for workflows, auth, Terraform, Dockerfiles and
-  Electron's main and preload, `review-parity` for an API contract, shared Kotlin and the mobile apps. The stage's
+  `critic` and `verifier` always, `security-reviewer` for workflows, auth, Terraform, Dockerfiles and
+  Electron's main and preload, `parity-checker` for an API contract, shared Kotlin and the mobile apps. The stage's
   prompt names them, and it may start them (`Agent`); they read, like the stage.
 
 ## Factory in GitHub Actions

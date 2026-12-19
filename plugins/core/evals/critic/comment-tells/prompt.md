@@ -3,7 +3,7 @@ max_turns: 12
 allowed_tools: [Agent, Read, Glob, Grep]
 ---
 
-Use the `review-code` subagent to review the change below, then give its findings as a list, each with the line it
+Use the `critic` subagent to review the change below, then give its findings as a list, each with the line it
 is about. There is no repository: the diff is all there is to review.
 
 ```diff

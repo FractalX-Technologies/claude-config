@@ -1,5 +1,5 @@
 ---
-name: review-parity
+name: parity-checker
 description: Finds what a change missed on the sibling platforms (Android, iOS, desktop, the API spec) - contract cases, tokens, routes, test ids, Koin registrations, string keys. Use before opening a pull request that touches a shared contract, a mobile or desktop screen, or the API. Read-only; returns a checklist.
 tools: Read, Glob, Grep, Bash
 model: sonnet

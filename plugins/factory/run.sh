@@ -120,7 +120,7 @@ if [ "$stage" = review ] || [ "$stage" = qa ]; then
   prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$scope\`"
   if [ "$stage" = review ]; then
     agents=$(node "$here/lib/surfaces.mjs" 2> /dev/null | paste -sd, - | sed 's/,/, /g')
-    prompt="$prompt"$'\n\n'"Start these review subagents on the diff, one each, and fold what they find into your one review: ${agents:-review-code, review-tests}."
+    prompt="$prompt"$'\n\n'"Start these review subagents on the diff, one each, and fold what they find into your one review: ${agents:-critic, verifier}."
   fi
 fi
 

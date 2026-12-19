@@ -976,16 +976,16 @@ const reviewOf = (changeFiles) => {
 
 test('the review stage starts the review subagents that what the change touches calls for', () => {
   const ci = reviewOf({ '.github/workflows/ci.yml': 'on: push\n', 'slug.mjs': SLUG_NEW });
-  assert.match(ci, /review-code/);
-  assert.match(ci, /review-tests/);
-  assert.match(ci, /review-security/);
-  assert.doesNotMatch(ci, /review-parity/);
+  assert.match(ci, /critic/);
+  assert.match(ci, /verifier/);
+  assert.match(ci, /security-reviewer/);
+  assert.doesNotMatch(ci, /parity-checker/);
   const contract = reviewOf({ 'app/backend/openapi.yaml': 'openapi: 3.1.0\n' });
-  assert.match(contract, /review-parity/);
-  assert.doesNotMatch(contract, /review-security/);
+  assert.match(contract, /parity-checker/);
+  assert.doesNotMatch(contract, /security-reviewer/);
   const docs = reviewOf({ 'README.md': 'words\n' });
-  assert.match(docs, /review-code, review-tests\b/);
-  assert.doesNotMatch(docs, /review-security|review-parity/);
+  assert.match(docs, /critic, verifier\b/);
+  assert.doesNotMatch(docs, /security-reviewer|parity-checker/);
 });
 
 test('surfaces.json names only review agents the kit has', () => {

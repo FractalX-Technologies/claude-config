@@ -1,13 +1,13 @@
 {
-  "always": ["review-code", "review-tests"],
+  "always": ["critic", "verifier"],
   "surfaces": [
     {
-      "agent": "review-security",
+      "agent": "security-reviewer",
       "paths": [".github/workflows/**", ".github/actions/**", "**/auth/**", "**/*auth*.*", "**/*.tf", "**/*.tfvars",
         "**/Dockerfile", "**/src/main/**", "**/src/preload/**", "**/middleware.ts", "**/settings.json", "**/.env.example"]
     },
     {
-      "agent": "review-parity",
+      "agent": "parity-checker",
       "paths": ["**/openapi*.yaml", "**/openapi*.yml", "**/openapi*.json", "**/commonMain/**", "**/androidApp/**",
         "**/iosApp/**", "**/composeApp/**", "**/TestIds.kt", "**/strings.xml", "**/Localizable.xcstrings"]
     }

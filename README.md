@@ -18,7 +18,7 @@ path, and the hooks share `lib/`.
 | `plugins/factory/` | a config folder of its own | For a run nobody watches (CI): its instructions and the commands it is denied. See [docs/factory.md](docs/factory.md) |
 | `plugins/core/rules/` | `~/.claude/rules/` | Rules per stack (shared, KMP, Android, iOS, macOS, Next.js, NestJS, .NET, Electron, Supabase, Terraform, GitHub Actions). Each `RULE.md` loads with the files its `paths:` names |
 | `plugins/*/skills/` | `~/.claude/skills/<name>` | `code-*` (how to write a language well), `flow-*` (debug, refactor, slices, ship, handoff…), `think-*` (grill, devil's advocate), design, motion and diagrams, the `aws` stack's (AWS's own skills, under their names) and the `seo` stack's (OpenSEO's) |
-| `plugins/core/agents/` | `~/.claude/agents/` | `review-code`, `review-tests`, `review-security`, `review-parity` |
+| `plugins/core/agents/` | `~/.claude/agents/` | `critic`, `verifier`, `security-reviewer`, `parity-checker` |
 | `plugins/core/hooks/` | `~/.claude/hooks/` | Guards on every tool call: secrets, dangerous commands, tests, lockfiles, generated files… See [`hooks/README.md`](plugins/core/hooks/README.md) |
 | `plugins/local/.mcp.json` | user-scope MCP servers | The MCP servers everyone gets, by name. Today `infisical-docs` (Infisical's documentation, no account), and `infisical`, `vercel`, `cloudflare`, `clerk` and `openseo` (each person signs in: [docs/mcp-servers.md](docs/mcp-servers.md)) |
 
