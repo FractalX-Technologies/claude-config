@@ -6,6 +6,7 @@
 # doesn't touch is never flagged, so opening an old file forces no rewrite; editing a long one does,
 # which is how the existing ones shrink over time. Kotlin, Swift, C# and TypeScript.
 set -uo pipefail
-command -v node >/dev/null 2>&1 || exit 0
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/lib/need.sh"
+command -v node >/dev/null 2>&1 || exit 0
 exec node "$here/lib/doc-comments.mjs"

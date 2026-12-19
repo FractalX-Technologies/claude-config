@@ -9,11 +9,15 @@
 # One that names env variables (.env.example) and has no such file is told the rule it doesn't meet yet.
 # Read-only, never blocks, never runs the CLI.
 set -uo pipefail
-# Every guard in ~/.claude/hooks/ exits 0 without jq, so a missing jq silently turns them all off.
+. "$(cd "$(dirname "$0")" && pwd)/lib/need.sh"
+# Without jq the secrets, config and install guards refuse every call, and the others are off.
 if ! command -v jq >/dev/null 2>&1; then
-  printf 'WARNING: jq is not installed, so every safety hook in ~/.claude/hooks/ (secrets, git, installs, config, generated files, lockfiles) is silently OFF. Install jq (brew install jq) and restart the session.\n'
+  printf 'WARNING: jq is not installed: the secrets, config and install guards in ~/.claude/hooks/ refuse every call until it is, and the others are off. Install jq (brew install jq) and restart the session.\n'
   exit 0
 fi
+# The node guards (deleted or skipped tests, keys in files, long doc comments, hardcoded visuals) exit 0 without it.
+tools=""
+command -v node >/dev/null 2>&1 || tools="WARNING: node is missing, so the test, key, doc-comment and visuals guards in ~/.claude/hooks/ are OFF. Tell the user to install node and restart the session."
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 
 lessons=$(awk '
@@ -40,9 +44,11 @@ elif [ -n "$(find . -maxdepth 4 \( -name node_modules -o -name .git -o -name bui
   secrets="This repo names env variables (.env.example) and is not wired to Infisical: no .infisical.yaml at its root. A repo whose apps run with secrets in more than one environment must be (CLAUDE.md § Secrets). Say so before running its app or handing anyone a .env; wiring it is a task of its own (the flow-secrets skill, What a wired repo holds)."
 fi
 
-[ -n "$lessons$decisions$secrets" ] || exit 0
-ctx=""
-[ -n "$lessons$decisions" ] && ctx="Project memory for this session, from tasks/ (shared rules § How work flows)."
+[ -n "$lessons$decisions$secrets$tools" ] || exit 0
+ctx="$tools"
+[ -n "$lessons$decisions" ] && ctx="${ctx:+$ctx
+
+}Project memory for this session, from tasks/ (shared rules § How work flows)."
 [ -n "$lessons" ] && ctx="$ctx
 
 Lessons — past corrections, do not repeat them (tasks/lessons.md):

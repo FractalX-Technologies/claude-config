@@ -6,8 +6,9 @@
 # CLAUDE_CONFIG_DIR reads its settings and hooks in that folder, so it is protected the same way. Reading is
 # always allowed; only writes ask. A guardrail the agent can quietly edit is not a guardrail.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/lib/need.sh"
+require_jq protect-config
 . "$here/lib/decide.sh"
 
 payload=$(cat)

@@ -83,6 +83,12 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/short-doc-comments.sh",
             "timeout": 15,
             "statusMessage": "Checking doc-comment length..."
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/no-secrets-in-files.sh",
+            "timeout": 10,
+            "statusMessage": "Checking the edit for keys..."
           }
         ]
       },

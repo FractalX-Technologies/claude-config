@@ -10,8 +10,9 @@
 # It matches command TEXT, so a command that is only being echoed trips it too. Rephrase that one;
 # don't weaken the match. Heredoc bodies and commit messages are prose and never scanned.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/lib/need.sh"
+require_jq dangerous-commands
 . "$here/lib/decide.sh"
 
 payload=$(cat)

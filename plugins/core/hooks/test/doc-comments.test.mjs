@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { findLongDocComments, isSourceFile } from '../lib/docComments.mjs';
+import { findLongDocComments, isSourceFile } from '../lib/doc-comments-policy.mjs';
 import { runHook, sandbox } from './helpers.mjs';
 
 const fresh = (after, file) => findLongDocComments('', after, file);

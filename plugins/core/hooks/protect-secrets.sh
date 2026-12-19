@@ -26,7 +26,8 @@
 # A tripwire, not a sandbox: `node -e` building a path at runtime gets through. Exit 2 is the ONLY
 # exit code that blocks a PreToolUse; exit 1 does not block.
 set -uo pipefail
-command -v jq >/dev/null 2>&1 || exit 0
+. "$(cd "$(dirname "$0")" && pwd)/lib/need.sh"
+require_jq protect-secrets
 
 payload=$(cat)
 tool=$(printf '%s' "$payload" | jq -r '.tool_name // ""')

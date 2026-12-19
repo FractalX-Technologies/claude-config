@@ -80,9 +80,10 @@ test('session-context: a repo wired to Infisical says so, and whether the CLI is
   // `true` stands in for the CLI: the hook asks only whether it is there, and never runs it.
   const cli = sandbox({});
   symlinkSync(execFileSync('bash', ['-c', 'type -P true'], { encoding: 'utf8' }).trim(), path.join(cli, 'infisical'));
-  const tools = binWith('bash', 'jq', 'awk', 'cut', 'find');
+  const tools = binWith('bash', 'jq', 'awk', 'cut', 'find', 'node');
+  // No Homebrew folders either: the hooks look there too (lib/need.sh), and the CLI may be installed there.
   const context = (files, PATH = tools) => {
-    const { stdout } = runHook('session-context', {}, { CLAUDE_PROJECT_DIR: sandbox(files), PATH });
+    const { stdout } = runHook('session-context', {}, { CLAUDE_PROJECT_DIR: sandbox(files), PATH, CLAUDE_HOOKS_EXTRA_PATH: '' });
     return stdout === '' ? '' : JSON.parse(stdout).hookSpecificOutput.additionalContext;
   };
   const wired = { '.infisical.yaml': 'version: 1\nsecrets-management:\n  project-id: 00000000-0000-0000-0000-000000000000\n' };
@@ -105,9 +106,9 @@ test('session-context: a repo wired to Infisical says so, and whether the CLI is
 });
 
 test('session-context: a repo with env variables and no Infisical is told the rule', () => {
-  const tools = binWith('bash', 'jq', 'awk', 'cut', 'find');
+  const tools = binWith('bash', 'jq', 'awk', 'cut', 'find', 'node');
   const context = (files) => {
-    const { stdout } = runHook('session-context', {}, { CLAUDE_PROJECT_DIR: sandbox(files), PATH: tools });
+    const { stdout } = runHook('session-context', {}, { CLAUDE_PROJECT_DIR: sandbox(files), PATH: tools, CLAUDE_HOOKS_EXTRA_PATH: '' });
     return stdout === '' ? '' : JSON.parse(stdout).hookSpecificOutput.additionalContext;
   };
   for (const example of ['.env.example', 'app/backend/.env.example']) {

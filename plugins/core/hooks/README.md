@@ -7,7 +7,7 @@ Guards that run on every project, whatever Claude remembers. Each one enforces a
 
 | Hook | When | Decision | Stops |
 |---|---|---|---|
-| `session-context` | session start | adds context | Nothing. Injects `tasks/lessons.md` rules and the open decisions in `tasks/todo.md`; says when the repo takes its secrets from Infisical (`.infisical.yaml` at its root) and whether the CLI is installed, or that a repo with a `.env.example` isn't wired to it yet; warns when `jq` is missing (every guard is then off). |
+| `session-context` | session start | adds context | Nothing. Injects `tasks/lessons.md` rules and the open decisions in `tasks/todo.md`; says when the repo takes its secrets from Infisical (`.infisical.yaml` at its root) and whether the CLI is installed, or that a repo with a `.env.example` isn't wired to it yet; warns when `jq` or `node` is missing. |
 | `protect-secrets` | before Read, Grep, Bash | **deny** | Reading `.env*` (not `*.example`) and home credential files (`~/.npmrc`, `~/.ssh`, `~/.aws`, `~/.docker`, `~/.kube`…); staging them in git. The Infisical commands that print values: `export`, `user get token`, `secrets` with no `jq`, a run of `env`. |
 | `dangerous-commands` | before Bash | **deny** / ask | **Deny:** `rm -rf` on `/` or home, fork bombs, `curl … \| sh`, `sudo`, `chmod 777`, disk erase. **Ask:** installs onto the machine (brew, `-g`/global packages, bare `pip install`, pipx, `uv tool`, gem, cargo, `go install`, global dotnet tools, workloads, templates, extensions, `az` ones included) and `docker compose up`. The repo's own installs pass: npm/pnpm/yarn/bun, `npx`, `dotnet restore`/`add package`, pod, SwiftPM, `terraform init`, a venv's pip. |
 | `protect-config` | before Edit, Write, Bash | ask | Writing Claude Code settings, hooks folders, `.mcp.json`, plugin manifests, and the real folder behind `~/.claude/hooks` when it's a symlink; removing or moving `~/.claude` itself. The folder a session runs with (`CLAUDE_CONFIG_DIR`) is protected the same way. Reading is free. |
@@ -15,6 +15,7 @@ Guards that run on every project, whatever Claude remembers. Each one enforces a
 | `guard-generated` | before Edit, Write | **deny** | Hand-editing an existing file whose header says `Code generated … DO NOT EDIT`. |
 | `guard-lockfiles` | before Edit, Write | **deny** | Hand-editing a lockfile (npm, pnpm, yarn, bun, NuGet, Terraform, SwiftPM, CocoaPods, Bundler, Gradle, Cargo, Poetry, uv). |
 | `electron-window-baseline` | before Edit, Write | **deny** | Insecure `webPreferences` in `src/main/` or `src/preload/` (`contextIsolation: false`, `sandbox: false`, `nodeIntegration: true`…), and the `no-sandbox` switch. |
+| `no-secrets-in-files` | before Edit, Write | **deny** | An edit that adds a live-looking key (GitHub, AWS, Stripe live, Anthropic, OpenAI, Google, Slack, a private key) to a file. Test files, fixtures and `*.example` are skipped; a key already in the file doesn't block other edits. |
 | `short-doc-comments` | before Edit, Write | **deny** | A new or changed doc comment longer than 4 lines (2 in C#). Comments the edit doesn't touch are never flagged. |
 | `vercel-guard` | before a Vercel MCP tool | **deny** / ask | **Deny:** tools that return a secret value (decrypted env vars, Edge Config tokens, flag SDK keys) or spend money (domain purchases). **Ask:** everything but reads (`list_*`, `get_*`, `search_*`, logs, analytics), and a link that bypasses deployment protection. |
 | `cloudflare-guard` | before a Cloudflare MCP tool | **deny** / ask | **Deny:** `execute` code that reads a secret value (a tunnel or WARP connector token, a Turnstile widget's secret). **Ask:** `execute` code with any request that isn't a literal `GET` or `HEAD` (writes, GraphQL, a computed method, a raw `fetch`), and every tool but `search`, `docs` and `whoami`. |
@@ -36,8 +37,10 @@ Guards that run on every project, whatever Claude remembers. Each one enforces a
 - **Tells Claude** (PostToolUse): the edit already happened; exit 2 sends the finding back so Claude fixes it.
 - They match command **text**, so a command that is only being echoed trips them too. Heredoc bodies and
   commit messages are prose and never scanned.
-- A hook without `jq` (or `node`, for the `lib/*.mjs` ones) exits 0: it is off, not broken. `session-context`
-  warns about it.
+- Hooks look for `jq` and `node` in Homebrew's folders too (`lib/need.sh`): a session opened from an app may start
+  with a PATH without them. Still missing, `protect-secrets`, `protect-config` and `dangerous-commands` refuse every
+  call, since Claude Code lets a call through when a hook fails any other way; the other hooks exit 0, off rather
+  than broken. `session-context` warns about either.
 
 ## Layout
 

@@ -2,7 +2,7 @@
 
 import path from 'node:path';
 
-import { findLongDocComments, isGenerated, isSourceFile, maxDocLines } from './docComments.mjs';
+import { findLongDocComments, isGenerated, isSourceFile, maxDocLines } from './doc-comments-policy.mjs';
 import { contentAfter, contentBefore, readPayload } from './edit.mjs';
 
 const payload = readPayload();
