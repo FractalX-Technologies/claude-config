@@ -11,15 +11,16 @@ only; no code change. Where it runs is a choice: locally from an Orca automation
 
 ## The daily run, locally (Orca)
 
-The run uses the person's own `az` session and Sentry connector, so it is held to reading: `dontAsk` refuses every
-tool the list doesn't name, with nobody there to ask.
+The run uses the person's own `az` session and Sentry connector, and Orca starts it with every permission. The
+`[unattended:flow-monitor]` that opens the prompt makes the kit's hooks hold the whole session to the tools listed in
+[the skill's `unattended.json`](../plugins/local/skills/flow-monitor/unattended.json): reading, the two scripts and
+Sentry's reads ([hooks](../plugins/core/hooks/README.md), `unattended-lock`).
 
 ```bash
 orca automations create --name "monitor <repo>" --provider claude \
   --repo path:<the repo's folder> --workspace-mode new-per-run --base-branch main \
   --trigger daily --time 08:00 --precheck "gh api rate_limit --silent" \
-  --extra-agent-args='--permission-mode dontAsk --allowedTools Skill Read Grep Glob "Bash(node */flow-monitor/scripts/*)" mcp__claude_ai_Sentry__search_issues mcp__claude_ai_Sentry__get_issue_details' \
-  --prompt "Run the flow-monitor skill for this repo."
+  --prompt "[unattended:flow-monitor] Run the flow-monitor skill for this repo."
 ```
 
 - The precheck skips a run without network; a missed run waits for the next day.

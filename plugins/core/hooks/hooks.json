@@ -19,6 +19,15 @@
     ],
     "PreToolUse": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/unattended-lock.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "Read|Grep|Bash",
         "hooks": [
           {
@@ -162,6 +171,17 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/knowledge-affected.sh",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/unattended-start.sh",
+            "timeout": 10
           }
         ]
       }

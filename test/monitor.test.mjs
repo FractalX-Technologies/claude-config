@@ -172,3 +172,23 @@ test('what reaches an issue is redacted, and a finding without a fingerprint or 
   assert.match(r.stderr, /finding 3: kind must be code or ops/);
   assert.deepEqual(bad.created(), []);
 });
+
+// ── the unattended lock, with the skill's real list ─────────────────────────────────────────────────────────────────
+
+// The Orca automation starts the run with every permission; the kit's hooks hold it to unattended.json. The commands
+// the skill tells the model to run must pass, and a write the skill never needs must not.
+test("an unattended monitor run may run the skill's commands and nothing that writes", () => {
+  const hook = (name, payload, env) => spawnSync('bash', [path.join(KIT, 'plugins/core/hooks', `${name}.sh`)], {
+    input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ...env } });
+  const env = { UNATTENDED_STATE_DIR: mkdtempSync(path.join(os.tmpdir(), 'lock-')) };
+  assert.equal(hook('unattended-start', { session_id: 'm1', prompt: '[unattended:flow-monitor] Run the flow-monitor skill for this repo.' }, env).status, 0);
+  const call = (tool_name, tool_input) => hook('unattended-lock', { session_id: 'm1', tool_name, tool_input }, env).status;
+  assert.equal(call('Skill', { skill: 'flow-monitor' }), 0);
+  assert.equal(call('Bash', { command: `node "${AZURE}" .github/monitor.json --hours 24` }), 0);
+  assert.equal(call('Bash', { command: `node "${FILE}" --repo o/r --max 3 <<'EOF'\n[]\nEOF` }), 0);
+  assert.equal(call('mcp__claude_ai_Sentry__search_issues', {}), 0);
+  assert.equal(call('Bash', { command: 'gh issue close 7' }), 2);
+  assert.equal(call('Bash', { command: 'az rest --method delete --url x' }), 2);
+  assert.equal(call('mcp__claude_ai_Sentry__update_issue', {}), 2);
+  assert.equal(call('Edit', { file_path: 'src/a.ts' }), 2);
+});

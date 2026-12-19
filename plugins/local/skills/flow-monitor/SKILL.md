@@ -32,8 +32,9 @@ these steps.
    **Done when** you have the repo, the window and every source.
 
 2. **Collect.**
-   - Azure: `node "${CLAUDE_SKILL_DIR}/scripts/azure-errors.mjs" .github/monitor.json --hours <hours>` (without
-     `${CLAUDE_SKILL_DIR}`: `~/.claude/skills/flow-monitor/scripts/`). One finding per kind of error, redacted.
+   - Azure: `node "${CLAUDE_SKILL_DIR}/scripts/azure-errors.mjs" .github/monitor.json --hours <hours>`, the script's
+     absolute path written out: an unattended run refuses `~`, `$HOME`, pipes and chained commands. One finding per
+     kind of error, redacted.
    - Sentry: `search_issues` per project, `query: "is:unresolved"`, `period` the window (`24h`), `sort: "freq"`,
      `limit: 25`; `get_issue_details` only for an issue you can't classify from its title and culprit.
 
@@ -57,8 +58,9 @@ these steps.
 
    Order: users impacted, then occurrences. **Done when** every item of step 2 is a finding or a counted drop.
 
-4. **File.** Pipe the findings to
-   `node "${CLAUDE_SKILL_DIR}/scripts/file-findings.mjs" --repo <repo> --max <max>`, as a JSON array of
+4. **File.** Hand the findings to
+   `node "${CLAUDE_SKILL_DIR}/scripts/file-findings.mjs" --repo <repo> --max <max> <<'EOF'` (a heredoc with its
+   delimiter quoted, the JSON on the lines after it), as a JSON array of
    `{fingerprint, source, kind, title, summary, evidence, count, lastSeen}`. The fingerprint is `sentry:<short id>`
    for a Sentry issue, and the collector's own for an Azure line. The title says what fails for whom
    (`Leaving the app times out on forgetting the push token`), never the raw exception. Add `--dry-run` when the user
