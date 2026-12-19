@@ -36,7 +36,7 @@ src/
 ├── hooks/                    client hooks
 ├── providers/                client context providers
 ├── stores/                   client-only UI state (zustand), if needed
-├── auth.ts                   own API: the sign-in (Clerk on the server, the gate, a second step)
+├── auth.ts                   own API: the sign-in (the gate, a second step; Clerk for the team's own products)
 ├── proxy.ts                  the request gate
 └── instrumentation.ts        error reporting and tracing (Sentry, OpenTelemetry), config loading at startup
 ```
@@ -76,7 +76,9 @@ Some apps keep these folders at the root, without `src/`.
 
 ## Sign-in (own API)
 
-- **Clerk, through its backend SDK, on the server** (`src/auth.ts`). The person signs in on Clerk's page and comes
+- **The team's own products: Clerk, through its backend SDK, on the server** (`src/auth.ts`). A client's product
+  never signs in through the team's Clerk workspace (RULE.md › Every app, rule 12): it uses the identity its
+  `CLAUDE.md` names, usually Supabase Auth (§ Sign-in (Supabase)). The person signs in on Clerk's page and comes
   back to the app's own callback; the server keeps Clerk's session id in a sealed `HttpOnly` cookie and asks Clerk for
   the token it sends the backend. Where the web library is in the catalog (RULE.md › Every app), its `web-auth` does
   all of this: `createAuth`, never written again.
@@ -91,6 +93,8 @@ Some apps keep these folders at the root, without `src/`.
 
 ## Sign-in (Supabase)
 
+- The default for a product built for a client (RULE.md › Every app, rule 12). It still takes web-core's kit,
+  config and tests where the catalog has them, without `web-auth`.
 - `@supabase/ssr` keeps the session in cookies, and the proxy refreshes it on each request.
 - One cached server helper returns the signed-in user from `getUser()` or `getClaims()`. Guards built on it
   (`requireUser`, `requireRole`) start every protected page, layout and action.
