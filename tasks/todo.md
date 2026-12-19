@@ -100,9 +100,9 @@ starts local. Phase 1 files issues only, no fixes, for a week.
   `scripts/azure-errors.mjs` (`az rest`, read-only queries), triage by the model, filing by
   `scripts/file-findings.mjs` (dedupe by a marker in the issue body, regression of a closed one, a daily cap,
   redaction, `--dry-run`). Tests with a fake `az` and `gh`.
-- [ ] APL's `.github/monitor.json` (Sentry `apl-mobile`/`apl-backend`, workspace `log-fx-apl-dev-cin`), committed
+- [x] APL's `.github/monitor.json` (done, apl-app #473) (Sentry `apl-mobile`/`apl-backend`, workspace `log-fx-apl-dev-cin`), committed
   after the owner tries a dry run.
-- [ ] The Orca automation: daily, `--permission-mode dontAsk`, tools limited to reading, the Sentry MCP's read tools
+- [x] The Orca automation (done; held by the `[unattended:flow-monitor]` lock, runs from origin/main): daily, `--permission-mode dontAsk`, tools limited to reading, the Sentry MCP's read tools
   and the two scripts. The owner creates it (it leaves a job running on the Mac).
 - [ ] Phase 2: the monitor fixes `code` findings in its worktree and opens a draft PR (needs a rule exception like
   `flow-night`'s); APL's board with a Triage column. Phase 3: Resend (needs a read key), cloud runner.
