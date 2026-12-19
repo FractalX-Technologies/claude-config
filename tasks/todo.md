@@ -91,3 +91,19 @@ the repository who may start a run). To do:
   github.com still lets a command send what it reads, and each repo needs its own registries (npm, Gradle, NuGet,
   CocoaPods): a wrong list stops every run. Do it after the first real factory run, on a run that can be watched.
 
+## Error monitor, local first (2026-12-19)
+
+The owner's call: a factory job runs locally (Orca automation) or in the cloud (GitHub Actions), by choice; this one
+starts local. Phase 1 files issues only, no fixes, for a week.
+
+- [x] `flow-monitor` skill (local, done): Sentry through the session's MCP, Azure Log Analytics through
+  `scripts/azure-errors.mjs` (`az rest`, read-only queries), triage by the model, filing by
+  `scripts/file-findings.mjs` (dedupe by a marker in the issue body, regression of a closed one, a daily cap,
+  redaction, `--dry-run`). Tests with a fake `az` and `gh`.
+- [ ] APL's `.github/monitor.json` (Sentry `apl-mobile`/`apl-backend`, workspace `log-fx-apl-dev-cin`), committed
+  after the owner tries a dry run.
+- [ ] The Orca automation: daily, `--permission-mode dontAsk`, tools limited to reading, the Sentry MCP's read tools
+  and the two scripts. The owner creates it (it leaves a job running on the Mac).
+- [ ] Phase 2: the monitor fixes `code` findings in its worktree and opens a draft PR (needs a rule exception like
+  `flow-night`'s); APL's board with a Triage column. Phase 3: Resend (needs a read key), cloud runner.
+
