@@ -23,7 +23,8 @@ these steps.
      "max": 3,
      "sentry": { "org": "acme", "projects": ["shop-api", "shop-mobile"] },
      "azure": [{ "workspace": "<Log Analytics workspace id, a GUID>", "apps": ["ca-shop-api-dev"] }],
-     "known": [{ "match": "UPSTREAM_UNAVAILABLE", "why": "dev's database is parked between releases (flow-dev-database)" }]
+     "known": [{ "match": "UPSTREAM_UNAVAILABLE", "environment": "develop",
+                 "why": "dev's database is parked between releases (flow-dev-database)" }]
    }
    ```
 
@@ -40,7 +41,10 @@ these steps.
    the other. **Done when** each source gave its list or its error.
 
 3. **Triage.** Each failure becomes at most one finding:
-   - **Known**: it matches a `known` entry → dropped, counted in the report with its `why`.
+   - **Known**: it matches a `known` entry → dropped, counted in the report with its `why`. `match` is checked
+     against the error code first (a Sentry issue's `error_code` tag, a log line's code), then the title and message;
+     an entry with `environment` or `source` (`azure`, a Sentry project) holds only there. An entry with neither holds
+     everywhere, production included: keep each one as narrow as the noise it names.
    - **One failure, many places**: the backend's error line, its Sentry issue and the apps' `UPSTREAM_UNAVAILABLE`
      for the same route and hours are one finding, under the Sentry issue's fingerprint.
    - **An expected answer**: a 4xx the server returned on purpose (`LIMIT_REACHED`, `NOT_ALLOWED`, a validation code)
