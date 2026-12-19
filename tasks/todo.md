@@ -86,5 +86,8 @@ the repository who may start a run). To do:
 - [ ] Vectors F and H: the model's Bash keeps `GH_TOKEN` (contents, pull requests and issues: write, one hour), and
   no network allowlist limits where a command can send it. Bounded by the ruleset (a person's approval merges), the
   app's missing workflows permission and the deny list, but an injected issue could still post the token or push to
-  the run's branch. Next: Claude Code's sandbox network allowlist (github.com, the package registries).
+  the run's branch. Next: Claude Code's sandbox network allowlist (`sandbox.network.allowedDomains` with
+  `strictAllowlist`, in `plugins/factory/settings.json`, a guarded file). Its docs warn a broad host such as
+  github.com still lets a command send what it reads, and each repo needs its own registries (npm, Gradle, NuGet,
+  CocoaPods): a wrong list stops every run. Do it after the first real factory run, on a run that can be watched.
 
