@@ -154,7 +154,8 @@ jobs:
 ```
 
 - **Identity**: a GitHub App of your own, installed on the repository, with these permissions and no other:
-  Contents, Pull requests and Issues read and write; Checks, Commit statuses and Actions read; organisation Projects
+  Contents, Pull requests and Issues read and write; Commit statuses read and write (the sign-off status); Checks and
+  Actions read; organisation Projects
   read and write when a board follows the issues. The default `GITHUB_TOKEN` would not do: what it pushes starts no
   workflow, so the pull request would get no CI. The app has no Workflows permission, so GitHub rejects a push that
   changes a workflow file: a pull request can't rewrite the workflow that will run on it.
@@ -183,6 +184,30 @@ jobs:
   - The second lock is the gate's `paths`, checked by the `review` stage on the whole pull request, whichever stage
     committed: it comments the files once, names who signed them off on the issue the pull request closes, labels
     the pull request `factory:sign-off` when nobody did, and hands the reviewer the same note.
+  - **What keeps it from being merged**: a ruleset can't read a label, but it can require a status.
+    `.github/workflows/factory-sign-off.yml` runs `plugins/factory/sign-off-status.sh` on a pull request's pushes and
+    label changes: the status `factory/sign-off` fails while the pull request carries `factory:sign-off`, and passes
+    once a person who approved the gated changes takes the label off. Each repository adds the caller below, and its
+    ruleset on the default branch requires `factory/sign-off` (Settings → Rules → Require status checks to pass):
+
+    ```yaml
+    on:
+      pull_request:
+        types: [opened, synchronize, reopened, labeled, unlabeled]
+    permissions: {}
+    jobs:
+      sign-off:
+        uses: <owner>/claude-config/.github/workflows/factory-sign-off.yml@main
+        with:
+          number: ${{ github.event.pull_request.number }}
+          app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          kit-repository: <owner>/claude-config
+        secrets:
+          app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+    ```
+
+    Required, the status must be on every pull request, the ones the factory never touched too: that's why the
+    caller runs on every push.
   - The board has no column for a waiting plan: its card shows `Blocked` until the approved run opens a pull request.
 - **Progress comment**: every run in a workflow keeps one comment of the app on the issue it works on (a pull
   request stage, on the issues the pull request closes, or on the pull request when it closes none): each stage's
