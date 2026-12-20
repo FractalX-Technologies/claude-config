@@ -221,8 +221,10 @@ fi
 # The factory's own commands (factory-wait-ci) are the run's to call.
 export PATH="$here/bin:$PATH"
 
-# Where the run started, for the diff a scorer reads.
+# Where the run started, for the diff a scorer reads, and the base the issue and respond stages prove their test
+# against: factory-prove puts the code back as it was here.
 start=$(git rev-parse -q --verify HEAD 2> /dev/null || true)
+if { [ "$stage" = issue ] || [ "$stage" = respond ]; } && [ -n "$start" ]; then export FACTORY_BASE=$start; fi
 status=0
 # --strict-mcp-config: only the factory's own MCP servers (it has none), never those of the machine the run is on.
 claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" --strict-mcp-config \
@@ -260,8 +262,25 @@ loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c |
     echo
   fi
   echo "### Run"
-  jq -r 'select(.turns != null) | "turns=\(.turns) cost=$\(.cost_usd) duration=\(.duration_s)s"' <<< "$stats"
+  jq -r 'select(.turns != null) | "turns=\(.turns) cost=$\(if .cost_usd == null then "?" else (.cost_usd * 10000 | round / 10000) end) duration=\(.duration_s)s"' <<< "$stats"
 } > "$summary"
+# factory-prove's last line, read from what the tool returned to the model, never from the model's own text.
+proof_of_run() {
+  jq -R -s -r '[split("\n")[] | fromjson?] as $all
+    | [$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
+       | select((.input.command // "") | test("(^|[;&|(]\\s*)factory-prove\\b")) | .id] as $ids
+    | [$all[] | select(.type == "user") | .message.content[]? | select(.type == "tool_result")
+       | select(.tool_use_id as $id | $ids | index($id))
+       | (.content | if type == "array" then map(.text? // "") | join("\n") else tostring end)
+       | [splits("\n")] | map(select(startswith("FACTORY_PROOF: "))) | last // empty] | last // empty' "$transcript" 2> /dev/null || true
+}
+
+# The issue and respond stages prove their own test: the summary says what factory-prove showed, or that it did not run.
+if [ "$stage" = issue ] || [ "$stage" = respond ]; then
+  proof=$(proof_of_run)
+  { echo; echo "### Proof"; if [ -n "$proof" ]; then echo "\`$proof\`"; else echo "Not proven: \`factory-prove\` was not run."; fi; } >> "$summary"
+fi
+
 # factory.yml's scorers grade the run (score.sh) in a workflow, or with FACTORY_SCORE=1: each judge is a paid call.
 scores='[]'
 if [ "${FACTORY_SCORE:-${GITHUB_RUN_ID:+1}}" = 1 ]; then
@@ -313,13 +332,7 @@ if [ "$stage" = qa ]; then
     case "$(sed '/^[[:space:]]*$/d' <<< "$answer" | tail -1)" in 'QA: pass') verdict=pass ;; 'QA: fail') verdict=fail ;; esac
   fi
   # A pass needs factory-prove's own answer, read from what the tool returned: the model's text is not a proof.
-  proof=$(jq -R -s -r '[split("\n")[] | fromjson?] as $all
-    | [$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
-       | select((.input.command // "") | test("(^|[;&|(]\\s*)factory-prove\\b")) | .id] as $ids
-    | [$all[] | select(.type == "user") | .message.content[]? | select(.type == "tool_result")
-       | select(.tool_use_id as $id | $ids | index($id))
-       | (.content | if type == "array" then map(.text? // "") | join("\n") else tostring end)
-       | [splits("\n")] | map(select(startswith("FACTORY_PROOF: "))) | last // empty] | last // empty' "$transcript" 2> /dev/null || true)
+  proof=$(proof_of_run)
   if [ "$verdict" = pass ] && ! [[ "$proof" =~ ^FACTORY_PROOF:\ status=(PROVEN|NOTHING_TO_PROVE|WAIVED)( |$) ]]; then
     verdict=fail
     answer="$answer"$'\n\n'"QA cannot pass without a proof: \`factory-prove\` did not show the change's tests failing without it (${proof:-it was not run}). The tests must fail inside the test without the code change, or the pull request names a waiver in \`tasks/waivers.md\`."

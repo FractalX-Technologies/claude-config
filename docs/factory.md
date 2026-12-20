@@ -52,6 +52,10 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
 - Each run also leaves a record, `<stage>-<number>.json` beside its summary: stage, status, model, the kit's
   commit, turns, cost and duration (`null` when the run was cut short, never 0), and for review and qa the verdict,
   the `factory-prove` line and the `factory-scope` line, with the refusals counted, and its `scores`.
+- **The issue and respond stages prove their own test** before they push: the model runs `factory-prove` against the
+  commit the run started from (`FACTORY_BASE`), and `run.sh` reads its last line from what the tool returned, never
+  from the model's text, into the summary (`### Proof`, or "Not proven: `factory-prove` was not run.") and the
+  record, where the judge and `factory-report` see it. QA proves it again against the pull request's base.
 - **Scorers** (`factory.yml`'s `scorers`, the spec's scorers) grade a finished run: `score.sh` gives a judge with no
   tools the scorer's rubric (`scorers/<name>.md`), the run's summary and its diff, and the judge's last line
   `SCORE: <label>` names one of its labels: `approve` (1), `insufficient_evidence` (0.5, the change looks right but

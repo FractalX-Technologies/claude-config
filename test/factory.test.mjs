@@ -261,6 +261,14 @@ test('a stage or a number that is not one stops before anything runs', () => {
   }
 });
 
+test('the summary rounds the cost a person reads, and the record keeps it whole', () => {
+  // Float sums print as $0.18528500000000003: the summary shows cents to the fourth place, the record the number.
+  const l = lab({ result: { ...RESULT, total_cost_usd: 0.18528500000000003 } });
+  assert.equal(l.run(RUN, ['issue', '12']).status, 0);
+  assert.match(readFileSync(path.join(l.dir, 'out/issue-12.md'), 'utf8'), /turns=4 cost=\$0\.1853 duration=21s/);
+  assert.equal(record(l, 'issue', 12).cost_usd, 0.18528500000000003);
+});
+
 test('the summary gives the result, the commands and the cost, to the job\'s summary too', () => {
   const l = lab();
   const summary = path.join(l.dir, 'step-summary.md');
@@ -648,6 +656,29 @@ const PROVEN = 'FACTORY_PROOF: status=PROVEN red_exit=1 tests=test/slug.test.mjs
 const proved = (text) => [...ran('factory-prove -- npm test', `ok 1\n${PROVEN}`), qaSays(text)];
 const verdict = (l) => (existsSync(path.join(l.dir, 'out/qa-18.verdict')) ? readFileSync(path.join(l.dir, 'out/qa-18.verdict'), 'utf8').trim() : '');
 const posted = (l, name) => (existsSync(path.join(l.dir, name)) ? readFileSync(path.join(l.dir, name), 'utf8') : '');
+
+// The issue and respond stages prove their own test before the pull request, against where the run started: the
+// proof is read from what factory-prove returned, and goes into the summary and the record, for the judge and the
+// report. A run that skipped it says so: its word that it "saw the test red" is not evidence.
+test('an issue run proves its test against where it started, and its summary and record carry the proof', () => {
+  const l = lab({ result: [...ran('factory-prove -- npm test', `ok 1\n${PROVEN}`), RESULT] });
+  const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...a], { cwd: path.join(l.dir, 'work'), encoding: 'utf8' }).trim();
+  g('init', '-q', '-b', 'main');
+  g('commit', '-q', '--allow-empty', '-m', 'base');
+  const start = g('rev-parse', 'HEAD');
+  assert.equal(l.run(RUN, ['issue', '12']).status, 0);
+  assert.match(readFileSync(path.join(l.dir, 'claude-env'), 'utf8'), new RegExp(`^FACTORY_BASE=${start}$`, 'm'));
+  assert.match(l.prompt(), /`factory-prove -- <the narrowest command that runs it>`/);
+  assert.equal(record(l, 'issue', 12).proof, PROVEN);
+  assert.match(readFileSync(path.join(l.dir, 'out/issue-12.md'), 'utf8'), /### Proof\n`FACTORY_PROOF: status=PROVEN/);
+});
+
+test('a respond run that did not run factory-prove says its test was not proven', () => {
+  const l = lab({ prs: { 12: ['MERGEABLE'] } });
+  assert.equal(l.run(RUN, ['respond', '12']).status, 0);
+  assert.equal(record(l, 'respond', 12).proof, null);
+  assert.match(readFileSync(path.join(l.dir, 'out/respond-12.md'), 'utf8'), /### Proof\nNot proven: `factory-prove` was not run\./);
+});
 
 test('the qa stage tests the pull request against what its issue asks, and may change nothing', () => {
   const l = lab({ prs: qaPr(), result: proved('All good.\n\nQA: pass') });
