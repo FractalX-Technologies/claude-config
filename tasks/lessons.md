@@ -58,4 +58,4 @@
   skill was missing, answered from memory, and both arms scored alike.
 - **Rule:** run evals through `scripts/eval.mjs`, and before trusting a score read one answer to see that the skill
   or agent was used.
-- 2026-12-19 — A commit chained after a partial test run: tests, then `git commit`, in separate steps, and the whole suite even for a docs-only change (the content test reads `tasks/` too).
+- 2026-12-19 — A commit chained after a partial test run: tests, then `git commit`, in separate steps, and the whole suite even for a docs-only change (the content test reads `tasks/` too). Broken again 2026-12-21 by a handoff: it quoted the owner's words and named their folders.
