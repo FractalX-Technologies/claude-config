@@ -2,7 +2,7 @@
 
 ## Goal
 
-- Owner, before sleeping: "haz todo lo que mencionas en modo automatico" — the list given was: the issue stage proves
+- Owner, before sleeping: do everything listed, automatically — the list given was: the issue stage proves
   its test, an APL benchmark suite, the sign-off label blocking a merge, the monitor's phases 2 and 3, the HQ module
   idea, and the cost's decimals. Automatic, with tests.
 - Settled, don't reopen:
@@ -27,9 +27,9 @@
   `.github/workflows/factory-sign-off.yml`, `test/factory-sign-off-workflow.test.mjs` and the docs, runs the suite,
   commits and pushes when green. Its workflow was checked against its test in a temp folder (and a mutant failed it).
 - APL: branch `factory-bench-suite` (commit `4085d880`, not pushed, no upstream), worktree
-  `~/FractalX/code/worktrees/apl-app/factory-bench-suite`: `.github/factory/benchmarks/apl-fixes/` with 4 tasks
+  the Orca worktree `apl-app/factory-bench-suite`: `.github/factory/benchmarks/apl-fixes/` with 4 tasks
   (PRs #420, #423, #401, #425), each held-back vitest file red at its base and green at its merge; dry run 0/8 solved.
-- `~/FractalX/docs/architecture/hq-observability.md`: the HQ observability proposal (not in a repo).
+- `docs/architecture/hq-observability.md` in the company folder: the HQ observability proposal (not in a repo).
 
 ## Changed
 
@@ -55,7 +55,7 @@
    `factory/sign-off`.
 2. Owner decides the APL suite: review branch `factory-bench-suite`, push it as a PR, and OK the real run (at most
    $24): `~/.claude-config/plugins/factory/bin/factory-bench .github/factory/benchmarks/apl-fixes` from the worktree.
-3. Owner reads `~/FractalX/docs/architecture/hq-observability.md` and answers its § 6 decisions.
+3. Owner reads the HQ proposal (`docs/architecture/hq-observability.md`, company folder) and answers its § 6 decisions.
 4. After 2026-12-26 (phase 1's week): pick where APL's factory runs (cloud caller, or local runner with the factory
    profile), then add `"fix": 1` to APL's `.github/monitor.json`. Blocked on the owner.
 5. Phase 3 of the monitor: Resend through its delivery webhooks (it has no read-only key), a cloud runner. Blocked on
