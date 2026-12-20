@@ -73,7 +73,7 @@ case "$1 $2" in
     f=${JSON.stringify(path.join(dir, 'mergeable'))}-$3-$n.json
     [ -f "$f" ] || f=${JSON.stringify(path.join(dir, 'mergeable'))}-$3-last.json
     cat "$f" ;;
-  "api repos/"*"/reactions" | "api repos/"*"/replies") ;;
+  "api repos/"*"/reactions" | "api repos/"*"/replies" | "api repos/"*"/statuses/"*) ;;
   "api graphql")
     case "$*" in *resolveReviewThread*) echo '{}' ;; *) cat ${JSON.stringify(path.join(dir, 'threads.json'))} ;; esac ;;
   "api repos/"*"/issues/comments/"*) cat ${JSON.stringify(path.join(dir, 'comment'))}-$(basename "$2").json ;;
@@ -1236,6 +1236,35 @@ test('every scorer grades stages that exist, with a rubric beside factory.yml', 
     assert.ok(existsSync(path.join(KIT, 'plugins/factory', s.rubric)), `${name}'s rubric ${s.rubric}`);
     assert.equal(new Set(s.labels.map((l) => l.value)).size, s.labels.length, `${name}'s labels are distinct`);
   }
+});
+
+// ── sign-off status ─────────────────────────────────────────────────────────────────────────────────────────────
+// A ruleset can't read a label, but it can require a status: factory/sign-off fails while the pull request carries
+// factory:sign-off, so it can't be merged until a person who approved the gated changes takes the label off.
+const SIGN_OFF = path.join(KIT, 'plugins/factory/sign-off-status.sh');
+const statusPosted = (l) => readFileSync(path.join(l.dir, 'gh.log'), 'utf8').split('\n').filter((line) => line.includes('/statuses/'));
+
+test('a pull request labelled factory:sign-off gets a failing factory/sign-off status on its head', () => {
+  const l = lab({ prs: { 31: [{ headRefOid: 'abc123', labels: [{ name: 'bug' }, { name: 'factory:sign-off' }] }] } });
+  assert.equal(l.run(SIGN_OFF, ['31']).status, 0);
+  const [post] = statusPosted(l);
+  assert.match(post, /^api repos\/\{owner\}\/\{repo\}\/statuses\/abc123 /);
+  assert.match(post, /-f state=failure/);
+  assert.match(post, /-f context=factory\/sign-off/);
+  assert.match(post, /remove the label factory:sign-off/);
+});
+
+test('a pull request without the label gets a passing status, so a ruleset may require it on every pull request', () => {
+  const l = lab({ prs: { 32: [{ headRefOid: 'def456', labels: [] }] } });
+  assert.equal(l.run(SIGN_OFF, ['32']).status, 0);
+  const [post] = statusPosted(l);
+  assert.match(post, /statuses\/def456 .*-f state=success/);
+});
+
+test('a pull request that cannot be read gets no status, and the run fails', () => {
+  const l = lab();
+  assert.notEqual(l.run(SIGN_OFF, ['33']).status, 0);
+  assert.deepEqual(statusPosted(l), []);
 });
 
 // ── scorers ─────────────────────────────────────────────────────────────────────────────────────────────────────
