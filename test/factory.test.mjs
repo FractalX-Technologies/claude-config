@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readSettings } from '../plugins/factory/lib/config.mjs';
 
 const KIT = process.env.KIT_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUN = path.join(KIT, 'plugins/factory/run.sh');
@@ -166,7 +167,7 @@ test('a stage that changes code may edit; the review stage may not, and neither 
   }
   const l = lab();
   assert.equal(l.run(RUN, ['review', '12']).status, 0);
-  // Agent starts the review subagents surfaces.json picks; they read, like the stage itself.
+  // Agent starts the review subagents surfaces.yml picks; they read, like the stage itself.
   assert.deepEqual(l.flag('--allowedTools'), ['Bash', 'Read', 'Glob', 'Grep', 'Agent']);
   assert.deepEqual(l.flag('--permission-mode'), ['default']);
 });
@@ -1015,7 +1016,7 @@ test('the workflow tells run.sh the app and the limit, so back-pressure is on wh
 });
 
 // ── gates ───────────────────────────────────────────────────────────────────────────────────────────────────────
-// gates.json lists where an issue's work stops for a person's sign-off (a migration, a public contract). The model
+// gates.yml lists where an issue's work stops for a person's sign-off (a migration, a public contract). The model
 // judges whether a gate opens and answers with the plan; run.sh posts it. Only the app's own gate comment and the
 // unedited answers of people who can push count, and an answer is used by the run it started.
 const APP = { FACTORY_APP_SLUG: 'factory-app', GH_REPO: 'o/r' };
@@ -1025,6 +1026,17 @@ const gateComment = (body = 'Add a `discount_code` column.') => ({ id: 41, user:
 const personSaid = (id, login, body, extra = {}) => ({ id, user: { login, type: 'User' }, body, ...extra });
 const answered = (body, extra) => lab({ issueComments: [gateComment(), personSaid(42, 'lead', body, extra)],
   permissions: { lead: 'write', stranger: 'read' }, comments: { 42: personSaid(42, 'lead', body) } });
+
+// gates.yml and surfaces.yml are read through yq: a run without it would lose its gates and its review agents.
+test('a run on a machine without yq stops before any model, and says what to install', () => {
+  const l = lab();
+  writeFileSync(path.join(l.dir, 'bin', 'yq'), '#!/usr/bin/env bash\nexit 127\n');
+  chmodSync(path.join(l.dir, 'bin', 'yq'), 0o755);
+  const r = l.run(RUN, ['issue', '12'], APP);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /needs yq/);
+  assert.ok(!existsSync(path.join(l.dir, 'claude-args.json')));
+});
 
 test('an issue run is told the gates, and an answer that opens one is posted on the issue for sign-off', () => {
   const l = lab({ result: GATE_ANSWER });
@@ -1133,7 +1145,6 @@ test('the review of a pull request that changes a gate\'s paths marks it, and na
 // ── surfaces ─────────────────────────────────────────────────────────────────────────────────────────────────
 // What a change touches picks who reviews it: a workflow or auth gets the security review, a contract or a screen
 // the parity one, every change the code and tests ones.
-const SURFACES = path.join(KIT, 'plugins/factory/surfaces.json');
 const reviewOf = (changeFiles) => {
   const l = lab({ prs: qaPr() });
   branch({ 'slug.mjs': SLUG_OLD }, changeFiles, path.join(l.dir, 'work'));
@@ -1155,8 +1166,8 @@ test('the review stage starts the review subagents that what the change touches 
   assert.doesNotMatch(docs, /security-reviewer|parity-checker/);
 });
 
-test('surfaces.json names only review agents the kit has', () => {
-  const { always, surfaces } = JSON.parse(readFileSync(SURFACES, 'utf8'));
+test('surfaces.yml names only review agents the kit has', () => {
+  const { always, surfaces } = readSettings('surfaces.yml');
   for (const agent of [...always, ...surfaces.map((s) => s.agent)]) {
     assert.ok(existsSync(path.join(KIT, 'plugins/core/agents', `${agent}.md`)), agent);
   }

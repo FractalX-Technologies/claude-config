@@ -19,6 +19,9 @@ case "$stage" in
 esac
 [[ "$number" =~ ^[1-9][0-9]*$ ]] || usage
 
+# gates.yml and surfaces.yml are read through yq: a run without it would lose its gates and its review agents.
+yq --version > /dev/null 2>&1 || { echo "run.sh needs yq to read the factory's settings: brew install yq (macOS); GitHub's hosted runners have it." >&2; exit 1; }
+
 out=${FACTORY_OUT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/factory}
 mkdir -p "$out"
 transcript="$out/$stage-$number.jsonl"
@@ -68,7 +71,7 @@ if [ "$stage" = comment ]; then
   prompt="$prompt"$'\n\n'"$quote"
 fi
 
-# Gates (gates.json): work on an issue that changes a migration or a public contract stops for a person's sign-off.
+# Gates (gates.yml): work on an issue that changes a migration or a public contract stops for a person's sign-off.
 # gates.mjs reads the issue's comments; an issue whose plan waits for that answer starts no model, and comments that
 # can't be read stop the run, since a gate that can't be read is no gate.
 gated=false gate_state=none

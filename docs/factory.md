@@ -27,7 +27,8 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
 - The folder is named `.claude`, so the guards protect it however a command spells the way to it. Use a new one for
   each run (`$RUNNER_TEMP` is emptied between jobs), and pass `--profile factory` every time: a folder installed
   with one profile refuses the other until `--uninstall`.
-- The runner needs `jq` and `node`: without them the hooks let everything through.
+- The runner needs `jq` and `node`: without them the hooks let everything through. `run.sh` also needs `yq`, to read
+  `gates.yml` and `surfaces.yml`, and stops without it (GitHub's hosted runners have it; on a Mac, `brew install yq`).
 - The deny rules are the second lock. A command spelled another way gets past a pattern (a script, `bash -c`, a
   default branch with another name), so the first lock is the server's: a ruleset on the default branch, and a
   token for the run that can open a pull request and nothing more.
@@ -64,7 +65,7 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   their prompt as data: the tests that existed and were changed or deleted, the assertions each lost, and the diff's
   size against `FACTORY_MAX_LINES` (400). Both stages read those first; QA fails a changed test or a lost assertion
   the issue did not ask for.
-- `plugins/factory/surfaces.json` picks the review subagents of the `review` stage from what the change touches:
+- `plugins/factory/surfaces.yml` picks the review subagents of the `review` stage from what the change touches:
   `critic` and `verifier` always, `security-reviewer` for workflows, auth, Terraform, Dockerfiles and
   Electron's main and preload, `parity-checker` for an API contract, shared Kotlin and the mobile apps. The stage's
   prompt names them, and it may start them (`Agent`); they read, like the stage.
@@ -109,7 +110,7 @@ jobs:
 - **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (3)
   of the app's pull requests wait, an `issue` run starts no model: it comments why on the issue, to be labelled
   again once one is reviewed. The stages that empty the pile (`respond`, `qa`, `update`) always run.
-- **Gates** (`plugins/factory/gates.json`, in the shape of the Open Factory Spec's gates: `when`, `prompt`,
+- **Gates** (`plugins/factory/gates.yml`, in the shape of the Open Factory Spec's gates: `when`, `prompt`,
   `outputs`): work on an issue that adds a migration or changes a public contract stops for a person's sign-off
   before it is built (`plugins/factory/lib/gates.mjs`).
   - The `issue` stage is told the gates. A run that finds one open builds nothing and answers with the plan, its

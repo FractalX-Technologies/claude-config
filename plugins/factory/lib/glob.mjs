@@ -1,4 +1,4 @@
-// A glob as surfaces.json and gates.json write it: `**/` any folders (none too), `*` within one name.
+// A glob as surfaces.yml and gates.yml write it: `**/` any folders (none too), `*` within one name.
 export const toRegExp = (glob) => new RegExp(`^${glob.split(/(\*\*\/|\*\*|\*)/).map((part) => (
   { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*' }[part] ?? part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('')}$`);
 

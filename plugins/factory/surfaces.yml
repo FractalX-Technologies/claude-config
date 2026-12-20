@@ -1,0 +1,31 @@
+# The review stage's subagents: `always` on every pull request, and each surface's agent when the pull request
+# changes a file in its `paths`, so a change to a workflow gets the security review whether or not the model thinks
+# of it. Globs: `**/` any folders (none too), `*` within one name. Read by lib/surfaces.mjs.
+always: [critic, verifier]
+surfaces:
+  - agent: security-reviewer
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - "**/auth/**"
+      - "**/*auth*.*"
+      - "**/*.tf"
+      - "**/*.tfvars"
+      - "**/Dockerfile"
+      - "**/src/main/**"
+      - "**/src/preload/**"
+      - "**/middleware.ts"
+      - "**/settings.json"
+      - "**/.env.example"
+  - agent: parity-checker
+    paths:
+      - "**/openapi*.yaml"
+      - "**/openapi*.yml"
+      - "**/openapi*.json"
+      - "**/commonMain/**"
+      - "**/androidApp/**"
+      - "**/iosApp/**"
+      - "**/composeApp/**"
+      - "**/TestIds.kt"
+      - "**/strings.xml"
+      - "**/Localizable.xcstrings"

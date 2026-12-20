@@ -1,4 +1,4 @@
-// The factory's gates (gates.json): points where an issue's work stops for a person's sign-off before it is built.
+// The factory's gates (gates.yml): points where an issue's work stops for a person's sign-off before it is built.
 //   gates.mjs brief <issue> [comment id]  the prompt's Gates section; first line `STATE: <state>`
 //   gates.mjs post <answer file>          the sign-off request from a run's answer: exit 1 none asked, 2 unknown gate
 //   gates.mjs check <pull request>        for the review stage: the files the pull request changed in a gate's paths
@@ -9,10 +9,11 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readSettings } from './config.mjs';
 import { changesSince } from './git.mjs';
 import { matches } from './glob.mjs';
 
-const { gates } = JSON.parse(readFileSync(new URL('../gates.json', import.meta.url), 'utf8'));
+const { gates } = readSettings('gates.yml');
 const MAY_START = fileURLToPath(new URL('../may-start.sh', import.meta.url));
 const MARKER = /<!-- factory-gate:([a-z0-9_]+) -->\s*$/;
 const APPROVE = /^\/factory approve\s*$/;
