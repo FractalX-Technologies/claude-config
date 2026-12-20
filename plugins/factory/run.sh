@@ -68,6 +68,29 @@ if [ "$stage" = comment ]; then
   prompt="$prompt"$'\n\n'"$quote"
 fi
 
+# Gates (gates.json): work on an issue that changes a migration or a public contract stops for a person's sign-off.
+# gates.mjs reads the issue's comments; an issue whose plan waits for that answer starts no model, and comments that
+# can't be read stop the run, since a gate that can't be read is no gate.
+gated=false gate_state=none
+if [ "$stage" = issue ] || { [ "$stage" = comment ] && ! gh pr view "$number" --json number > /dev/null 2>&1; }; then
+  gated=true
+  brief=$(node "$here/lib/gates.mjs" brief "$number" "${3:-}") || brief=""
+  gate_state=$(sed -n '1s/^STATE: //p' <<< "$brief")
+  case "$gate_state" in
+    none | approved | revise) ;;
+    waiting)
+      if [ "$stage" = issue ]; then
+        echo "Issue #$number: its plan waits for sign-off (/factory approve or /factory revise): no run started."
+        exit 0
+      fi ;;
+    *)
+      echo "run.sh: the gates of issue #$number could not be read, so nothing was started: $(sed -n 2p <<< "$brief")" >&2
+      exit 1 ;;
+  esac
+  prompt="$prompt"$'\n\n'"$(sed 1d <<< "$brief")"
+  if [ "$gate_state" = approved ]; then gh issue edit "$number" --remove-label factory:sign-off > /dev/null 2>&1 || true; fi
+fi
+
 # What reviewers said reaches a model that can push, so only people who may push here get to say it: run.sh fetches
 # the reviews and the open comments on lines, keeps those people's (and the app's own QA review), and quotes them as
 # data. The model is told how many were left out, never what they said, and may not fetch them itself.
@@ -139,6 +162,26 @@ if [ "$stage" = qa ]; then
   fi
 fi
 
+# A gate's paths are the second lock, whatever the model judged and whichever stage committed: the review stage marks
+# a pull request that changes them, says who signed them off, and hands the reviewer the same note. Once per list.
+sign_off() {
+  gh label create factory:sign-off --color FBCA04 --description "Waits for a person's sign-off" --force > /dev/null 2>&1 || true
+  gh "$1" edit "$2" --add-label factory:sign-off > /dev/null 2>&1 || echo "run.sh: #$2 could not be labelled factory:sign-off." >&2
+}
+gate_check() {
+  local found note marker
+  found=$(node "$here/lib/gates.mjs" check "$1") || { echo "run.sh: the gate check of pull request #$1 failed." >&2; return 0; }
+  [ -n "$found" ] || return 0
+  note=$(sed 1,2d <<< "$found")
+  marker=$(sed -n '2s/^MARKER: //p' <<< "$found")
+  prompt="$prompt"$'\n\n'"What the gate check found, as data: $note"
+  if ! gh pr view "$1" --json comments 2> /dev/null | jq -e --arg m "<!-- $marker -->" '[.comments[]? | select(.body | contains($m))] | length > 0' > /dev/null 2>&1; then
+    printf '%s\n' "$note" > "$out/gate-check-$1.md"
+    gh pr comment "$1" --body-file "$out/gate-check-$1.md" > /dev/null || echo "run.sh: the gate check could not be posted on #$1." >&2
+  fi
+  if [ "$(sed -n '1s/^LABEL: //p' <<< "$found")" = yes ]; then sign_off pr "$1"; fi
+}
+
 # Review and QA judge a change against where it left its base: factory-prove puts the code back as it was there,
 # and factory-scope's measure of the change reaches the model as data, before it reads a line of the diff.
 if [ "$stage" = review ] || [ "$stage" = qa ]; then
@@ -153,6 +196,7 @@ if [ "$stage" = review ] || [ "$stage" = qa ]; then
   scope=$("$here/bin/factory-scope" 2> /dev/null || echo 'FACTORY_SCOPE: unknown')
   prompt="$prompt"$'\n\n'"What \`factory-scope\` measured of this change, as data: \`$scope\`"
   if [ "$stage" = review ]; then
+    gate_check "$number"
     agents=$(node "$here/lib/surfaces.mjs" 2> /dev/null | paste -sd, - | sed 's/,/, /g')
     prompt="$prompt"$'\n\n'"Start these review subagents on the diff, one each, and fold what they find into your one review: ${agents:-critic, verifier}."
   fi
@@ -214,6 +258,18 @@ fi
 comment="$out/$stage-$number.comment.md"
 answer=$(jq -R -s -r '[split("\n")[] | fromjson? | select(.type == "result") | .result // empty] | last // empty' "$transcript" 2> /dev/null || true)
 finished=$(lines 'select(.type == "result") | .is_error' | tail -1)
+
+# A run's answer that opens a gate is posted on the issue for a person; one that names a gate the factory lacks is
+# said there too, since that run built nothing.
+if [ "$gated" = true ]; then
+  printf '%s\n' "$answer" > "$out/$stage-$number.answer.md"
+  asked=0
+  node "$here/lib/gates.mjs" post "$out/$stage-$number.answer.md" > "$out/gate-$number.md" 2> /dev/null || asked=$?
+  if [ "$asked" -ne 1 ]; then
+    gh issue comment "$number" --body-file "$out/gate-$number.md" > /dev/null || echo "run.sh: the gate comment on issue #$number could not be posted." >&2
+    if [ "$asked" -eq 0 ]; then sign_off issue "$number"; fi
+  fi
+fi
 
 # A pull request still in conflict at the marked commit is not tried again (conflicting.sh).
 if [ "$stage" = update ]; then

@@ -109,6 +109,21 @@ jobs:
 - **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (3)
   of the app's pull requests wait, an `issue` run starts no model: it comments why on the issue, to be labelled
   again once one is reviewed. The stages that empty the pile (`respond`, `qa`, `update`) always run.
+- **Gates** (`plugins/factory/gates.json`, in the shape of the Open Factory Spec's gates: `when`, `prompt`,
+  `outputs`): work on an issue that adds a migration or changes a public contract stops for a person's sign-off
+  before it is built (`plugins/factory/lib/gates.mjs`).
+  - The `issue` stage is told the gates. A run that finds one open builds nothing and answers with the plan, its
+    first line `GATE: <name>`; `run.sh` posts it on the issue with every `<` shown as written (so nothing in it is
+    hidden from the person approving) and labels the issue `factory:sign-off`.
+  - A person who can push answers `/factory approve` (that comment's run builds the plan and takes the label off)
+    or `/factory revise <what to change>` (that comment's run writes a new plan). An answer is used by the run it
+    started only, and counts only when it is the exact command, unedited, after the app's latest gate comment, and
+    that comment was not edited after it.
+  - While a plan waits, an `issue` run starts no model; comments that can't be read stop the run.
+  - The second lock is the gate's `paths`, checked by the `review` stage on the whole pull request, whichever stage
+    committed: it comments the files once, names who signed them off on the issue the pull request closes, labels
+    the pull request `factory:sign-off` when nobody did, and hands the reviewer the same note.
+  - The board has no column for a waiting plan: its card shows `Blocked` until the approved run opens a pull request.
 - **Progress comment**: every run in a workflow keeps one comment of the app on the issue it works on (a pull
   request stage, on the issues the pull request closes, or on the pull request when it closes none): each stage's
   state, its time and a link to its run, QA's verdict, and "Ready for a person" once QA passes

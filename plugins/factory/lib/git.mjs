@@ -2,7 +2,8 @@
 import { spawnSync } from 'node:child_process';
 import { TEST_FILE } from '../../core/hooks/lib/test-files.mjs';
 
-export const git = (...args) => spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+// quotePath off: a path with an accent would come back in quotes, and no glob would match it.
+export const git = (...args) => spawnSync('git', ['-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 export const lines = (text) => text.split('\n').filter(Boolean);
 
 // Where the branch left its base, and the files it changed since, split into tests and the rest. Null when the

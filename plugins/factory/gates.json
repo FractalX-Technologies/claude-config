@@ -1,0 +1,11 @@
+{
+  "gates": {
+    "schema_signoff": {
+      "when": "The change adds or edits a database migration or schema, or changes a public API contract: an OpenAPI spec, a route, or the shape of a request, a response or an event that another app or service reads.",
+      "paths": ["**/migrations/**", "**/Migrations/**", "**/migration/**", "**/*.sql", "**/*.prisma", "**/openapi*.yaml",
+        "**/openapi*.yml", "**/openapi*.json", "**/*.graphql", "**/*.proto"],
+      "prompt": "Read the plan and say whether this schema or contract change may be built.",
+      "outputs": "`/factory approve` to build it, or `/factory revise <what to change>` for a new plan."
+    }
+  }
+}
