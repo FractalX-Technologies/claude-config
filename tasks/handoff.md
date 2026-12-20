@@ -1,88 +1,62 @@
-# Handoff — 2026-12-18 — kit reorganised; phases 1–2 done, phase 3 half, phase 4 half; the rest in tasks/todo.md
+# Handoff — 2026-12-20 — the factory declared in factory.yml, scored, benchmarked; the night's list done but for the owner's steps
 
 ## Goal
 
-- The asks, in order:
-  - Reorganise this repo as an easy shared plugin for the company's developers and the factory, updating itself
-    at every session start.
-  - Check the owner's home folder and the APL repo for config that would confuse the agent (report only, no fixes
-    yet).
-  - Mine five public repos for ideas and implement them, phase by phase.
-- Mode: automatic, with tests.
+- Owner, before sleeping: "haz todo lo que mencionas en modo automatico" — the list given was: the issue stage proves
+  its test, an APL benchmark suite, the sign-off label blocking a merge, the monitor's phases 2 and 3, the HQ module
+  idea, and the cost's decimals. Automatic, with tests.
 - Settled, don't reopen:
-  - `install.sh` stays the install route; one-command bootstrap via `scripts/bootstrap.sh`.
-  - The update checks at every session start (`CLAUDE_CONFIG_UPDATE_HOURS` to space it).
-  - `lab` is an opt-in stack (`OPT-IN.md`); this Mac installs `--stacks all,lab`.
-  - Port ideas from the five repos, never their code, CLIs or MCP servers. The full plan: `tasks/todo.md`.
-  - The other repos (beatme, APL…) wait for the owner: listed at the end of `tasks/todo.md`, nothing changed there.
-  - The owner paused before phase 2, to resume later.
+  - The factory is declared in `plugins/factory/factory.yml` after the Open Factory Spec (Warp), without its
+    runtime: no foreman, no automations or runners in the YAML (GitHub workflows hold those).
+  - The monitor writes no code. Phase 2 hands `code` findings to the factory by the `factory` label; a fix mode
+    inside the monitor was rejected (Bash and push fed by production log text, on the owner's credentials).
+  - Factory jobs stay runner-agnostic: local (Orca) or cloud (Actions), by the owner's choice per job.
 
 ## Current state
 
-- Suite `node --test plugins/*/hooks/test/*.test.mjs test/*.test.mjs`: 217/217 at `4e10a17`.
-- `node scripts/eval.mjs core --runs 2` ran for real once: `comment-tells` 1.00 on both arms, inconclusive, $0.65. CI green on macOS and
-  Linux for every commit of the session.
-- Every new test was seen red before its change, and each new script was mutated on purpose to see its test fail.
-- Not run: any factory stage against real GitHub. The tests use stand-in `gh` and `claude`. Proving it needs a
-  small issue labelled `factory` in a repo that calls `factory.yml`; QA's comment should end with
-  `Proof: FACTORY_PROOF: status=…`.
-- Behaviour change for the factory's repos: a pull request that changes no test now fails QA unless it writes
-  `tasks/waivers.md`.
+- Kit `main` at `74d8981`, pushed; full suite 274/274; CI green on ubuntu and macos for every commit of the night.
+- Paid runs tonight: the Sonnet-only bench confirming the proof, $0.33. Earlier today: $5.06 lost to an unisolated
+  judge (fixed), $1.08 first bench, ~$0.11 isolated judges.
+- Not run, on purpose (paid, the owner's OK): the APL suite (8 sessions, at most $24); no eval of the flow-monitor
+  wording (a flag passthrough, covered by the script's tests).
 
 ## Files in flight
 
-- `tasks/todo.md` and this file, committed with this handoff. Nothing else open.
+- None in the kit. Staged for the owner (guarded files):
+  `/private/tmp/claude-501/s/753179503488/scratchpad/owner-sign-off.sh` adds
+  `.github/workflows/factory-sign-off.yml`, `test/factory-sign-off-workflow.test.mjs` and the docs, runs the suite,
+  commits and pushes when green. Its workflow was checked against its test in a temp folder (and a mutant failed it).
+- APL: branch `factory-bench-suite` (commit `4085d880`, not pushed, no upstream), worktree
+  `~/FractalX/code/worktrees/apl-app/factory-bench-suite`: `.github/factory/benchmarks/apl-fixes/` with 4 tasks
+  (PRs #420, #423, #401, #425), each held-back vitest file red at its base and green at its merge; dry run 0/8 solved.
+- `~/FractalX/docs/architecture/hq-observability.md`: the HQ observability proposal (not in a repo).
 
 ## Changed
 
-- `4040f43` fix(skills): English triggers in flow-dev-database and flow-lab; the content test knows their Spanish verbs
-- `e365331` feat(update): look for a new commit at every session start
-- `01cadbe` feat(install): one command clones and installs the kit (`scripts/bootstrap.sh`)
-- `e2bfbfc` feat(stacks): opt-in stacks stay out of all; flow-lab moves to `plugins/lab`
-- `41fda9a` docs: README split; factory, MCP servers and adopted skills in `docs/`
-- `58fc804` chore(tasks): clear finished plans and the stale handoff
-- `f9e8cb2` refactor(hooks): `plugins/core/hooks/lib/test-files.mjs` holds the test-file pattern
-- `9ed4720` feat(factory): `factory-prove`, and a qa pass needs its proof
-- `cfa3590` feat(factory): refusal loops
-- `db1577b` feat(factory): `factory-scope`
-- `daebe92` feat(factory): back-pressure (`max-waiting`)
-- `866e17f` feat(factory): `surfaces.json` picks the review stage's subagents
-- `c5ab07c` test(docs): `test/links.test.mjs`; the one broken link (an unlinked LICENSE in `mobile-app-ui-design`) fixed
-- `655ec41` test(review-code): eval case `plugins/core/evals/review-code/comment-tells`; review-code already scored 100%, so its bullet stayed as it was
-- `93f03bb` feat(factory): a JSON record per run (`<stage>-<number>.json`), uploaded for 90 days (owner applied the workflow step)
-- `e4ffe78` test(evals): `test/evals.test.mjs`, the free shape checks of every case
-- `a533b5f` feat(evals): `scripts/eval.mjs`, base vs working tree on the same frozen cases
-- `2da6915` docs(skills): `docs/skills.md` generated by `scripts/skill-index.mjs`, checked by `test/skill-index.test.mjs`
-- `dbfe725` docs: `CONTRIBUTING.md` and `.github/ISSUE_TEMPLATE/rule-gap.yml`; label `rule-gap` created on GitHub
-- `d05d779` feat(stacks): opt-in `antislop` stack (anti-slop at `823aa67`, four skills with Project overrides); owner applied its manifest and marketplace line
-- `a7c7259` test(antislop): eval `plugins/antislop/evals/antislop/overrides`, original 0.67 vs ours 1.00 ($2.12); `scripts/eval.mjs` stages each arm with its plugin's dependencies (a plain `claude plugin eval` of a plugin with `dependencies` loads none of its skills)
-- `29c6299` docs(meta-writing): § 8, an eval proves a behaviour change, and every paid run waits for the owner's OK
-- `11209c6` feat(factory): `plugins/factory/bin/factory-report` and the `flow-factory-tune` skill (in `local`); `./install.sh --quiet` relinked it here
-- `4e10a17` docs(skills): sources recorded for `mobile-app-ui-design`, `code-swiftui`, `code-nestjs`, `motion-design`; all four have an upstream update `meta-skill-updates` can merge (`mobile-app-ui-design`'s only adds an `npx` upsell: skip it)
-- Eval spend today: about $3.70 in all (review-code $0.35, runner check $0.65, antislop $2.69 with a failed first try, probes $0.11)
-- Pushes over SSH time out on large packs from this network; `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push https://github.com/<org>/claude-config.git main` worked
-- Outside git: `install.sh --stacks all,lab` ran on this Mac (`~/.claude/claude-config.json` holds `["all","lab"]`).
-- The owner ran three scripts for the guarded files: the lab manifest and marketplace, `test-files.mjs`, and the
-  workflow's `max-waiting`.
+- `daf4bd2` factory.yml declares defaults, stages, gates, review agents; prompts/ → stages/.
+- `8d74df0` scorers (judge, labels approve/insufficient_evidence/block), factory-bench, factory.schema.json.
+- `1e13175` judge and stages isolated from the machine's MCP servers (660k tokens → under 1k); kit-fixes suite.
+- `fa63f5d` issue and respond stages prove their test with factory-prove; the summary rounds the cost.
+- `12e6982` sign-off-status.sh: the factory/sign-off status, failing while a pull request carries factory:sign-off.
+- `74d8981` flow-monitor `--fix <n>` / `fix` in monitor.json: new code findings labelled `factory`.
 
 ## Failed attempts
 
-- I broke it, then fixed it:
-  - A lock in `update.sh` raced with its own background pull and skipped the urgent relink: removed (git refuses two
-    pulls at once).
-  - `factory-prove`'s tests went green for nothing at first. `node --test test/` ran no tests, and a nested
-    `node --test` inherits `NODE_TEST_CONTEXT`; the tests use a glob and strip that variable.
-- Already broken before this session: CI was red on `main` for 3 commits (Spanish triggers in flow-dev-database), fixed
-  by `4040f43`.
+- The first real judge call had no isolation flags: it carried every MCP server and skill of the Mac, cost $2.41
+  and named no label. Fixed with `--strict-mcp-config --disable-slash-commands --no-session-persistence
+  --setting-sources project --system-prompt`, run outside the checkout. `--bare` was rejected: it needs an API key.
+- Bench task from fix `f7f2412` rejected (its test only changes the environment); `1e14a85` rejected (its fake `gh`
+  answers only the original fix's exact calls). Hook tasks can't run locally (protect-config guards them).
 
 ## Next steps
 
-1. Merge the four upstream updates with `meta-skill-updates` when the owner asks (free; skip `mobile-app-ui-design`'s upsell).
-2. Run `flow-factory-tune` once a repo has ten or more factory runs with records (records exist from `93f03bb` on).
-3. Blocked on the owner (cost, `meta-writing` § 8):
-   - Trigger evals per skill: about $0.50 a case and run, over $70 for one case per skill at 2 runs.
-   - The bench of replayed merged pull requests (L): a full factory run per replay.
-4. Blocked on the owner, as before:
-   - Whether a factory issue held by back-pressure goes to a column other than `Blocked`.
-   - Fixing the other repos and APL (end of `tasks/todo.md`).
-   - A real factory run on a small issue, to see `Proof: FACTORY_PROOF: …` in QA's comment.
+1. Owner: `! bash /private/tmp/claude-501/s/753179503488/scratchpad/owner-sign-off.sh`. Then, per repo, the App's
+   "Commit statuses" permission to read and write, the caller job of docs/factory.md, and the ruleset requiring
+   `factory/sign-off`.
+2. Owner decides the APL suite: review branch `factory-bench-suite`, push it as a PR, and OK the real run (at most
+   $24): `~/.claude-config/plugins/factory/bin/factory-bench .github/factory/benchmarks/apl-fixes` from the worktree.
+3. Owner reads `~/FractalX/docs/architecture/hq-observability.md` and answers its § 6 decisions.
+4. After 2026-12-26 (phase 1's week): pick where APL's factory runs (cloud caller, or local runner with the factory
+   profile), then add `"fix": 1` to APL's `.github/monitor.json`. Blocked on the owner.
+5. Phase 3 of the monitor: Resend through its delivery webhooks (it has no read-only key), a cloud runner. Blocked on
+   the owner's secrets.
