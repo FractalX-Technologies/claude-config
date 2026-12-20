@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Files the findings a monitor run settled on, as GitHub issues labelled `monitor`:
-//   node file-findings.mjs --repo <owner/name> [--max 3] [--dry-run] < findings.json
+//   node file-findings.mjs --repo <owner/name> [--max 3] [--fix 0] [--dry-run] < findings.json
+// --fix <n>: up to n of the run's new code findings also get the label `factory`, which starts the factory: the
+// monitor writes no code, and the factory fixes them with its own locks (a draft pull request for a person).
 // A finding is {fingerprint, source, kind: code|ops, title, summary, evidence, count, lastSeen}. The fingerprint rides
 // in the issue body, so a finding seen again is a comment on its open issue and one whose issue was closed is a
 // regression. Everything is checked before anything is filed, and redacted before it is posted.
@@ -12,9 +14,10 @@ const args = process.argv.slice(2);
 const at = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 const repo = at('--repo');
 const max = Number(at('--max') ?? 3);
+const fix = Number(at('--fix') ?? 0);
 const dry = args.includes('--dry-run');
-if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') || !Number.isInteger(max) || max < 0) {
-  console.error('usage: file-findings.mjs --repo <owner/name> [--max 3] [--dry-run] < findings.json');
+if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') || !Number.isInteger(max) || max < 0 || !Number.isInteger(fix) || fix < 0) {
+  console.error('usage: file-findings.mjs --repo <owner/name> [--max 3] [--fix 0] [--dry-run] < findings.json');
   process.exit(64);
 }
 
@@ -38,10 +41,10 @@ const issues = JSON.parse(gh('issue', 'list', '--repo', repo, '--label', 'monito
   '--json', 'number,state,title,body') || '[]');
 const issueOf = (fp, state) => issues.find((i) => i.state === state && (i.body ?? '').includes(marker(fp)));
 
-const LABELS = { monitor: ['0e8a16', 'Filed by flow-monitor from production signals'], ops: ['d4c5f9', 'Infrastructure or a provider: a person fixes it'], bug: ['d73a4a', "Something isn't working"] };
+const LABELS = { monitor: ['0e8a16', 'Filed by flow-monitor from production signals'], factory: ['1d76db', 'The factory takes it to a draft pull request'], ops: ['d4c5f9', 'Infrastructure or a provider: a person fixes it'], bug: ['d73a4a', "Something isn't working"] };
 if (!dry) {
   const have = new Set(JSON.parse(gh('label', 'list', '--repo', repo, '--limit', '200', '--json', 'name')).map((l) => l.name));
-  const need = new Set(['monitor', ...findings.map((f) => (f.kind === 'code' ? 'bug' : 'ops'))]);
+  const need = new Set(['monitor', ...findings.map((f) => (f.kind === 'code' ? 'bug' : 'ops')), ...(fix > 0 && findings.some((f) => f.kind === 'code' && !issueOf(f.fingerprint, 'OPEN')) ? ['factory'] : [])]);
   for (const name of need) {
     if (!have.has(name)) gh('label', 'create', name, '--repo', repo, '--color', LABELS[name][0], '--description', LABELS[name][1]);
   }
@@ -59,6 +62,7 @@ const body = (f, regressionOf) => [
 ].filter(Boolean).join('\n\n');
 
 let opened = 0;
+let handed = 0;
 const left = [];
 for (const f of findings) {
   const title = redact(f.title).slice(0, 120);
@@ -74,9 +78,16 @@ for (const f of findings) {
   if (opened >= max) { left.push(title); continue; }
   opened += 1;
   const closed = issueOf(f.fingerprint, 'CLOSED');
-  if (dry) { console.log(`would open: ${title}${closed ? ` (regression of #${closed.number})` : ''}`); continue; }
+  const toFactory = f.kind === 'code' && handed < fix;
+  if (toFactory) handed += 1;
+  if (dry) {
+    console.log(`would open: ${title}${closed ? ` (regression of #${closed.number})` : ''}`);
+    if (toFactory) console.log(`would hand to the factory: ${title}`);
+    continue;
+  }
   const url = gh('issue', 'create', '--repo', repo, '--title', title, '--body', body(f, closed?.number),
-    '--label', 'monitor', '--label', f.kind === 'code' ? 'bug' : 'ops').trim();
+    '--label', 'monitor', '--label', f.kind === 'code' ? 'bug' : 'ops', ...(toFactory ? ['--label', 'factory'] : [])).trim();
   console.log(`opened ${url}: ${title}`);
+  if (toFactory) console.log(`handed to the factory: ${title}`);
 }
 if (left.length) console.log(`left for the next run: ${left.join('; ')}`);

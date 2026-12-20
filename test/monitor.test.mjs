@@ -160,6 +160,33 @@ test('at most --max new issues a run; the rest are named, and a dry run writes n
   assert.match(d.stdout, /would open: Finding 1/);
 });
 
+// Phase 2: the monitor writes no code. With --fix, up to that many of the run's new code findings also get the
+// label `factory`, the one that starts the factory, which fixes them with its own locks: a draft pull request for a
+// person, the test proved, review and QA. An ops finding is a person's, never the factory's.
+test('with --fix, the first new code findings are handed to the factory by its label, and an ops one never is', () => {
+  const l = lab();
+  const findings = [finding({ fingerprint: 'f1', title: 'Code 1' }), finding({ fingerprint: 'f2', kind: 'ops', title: 'Ops 1' }),
+    finding({ fingerprint: 'f3', title: 'Code 2' })];
+  const r = l.run(FILE, ['--repo', 'o/r', '--fix', '1'], JSON.stringify(findings));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(l.created().map((i) => [i.title, i.labels.sort()]),
+    [['Code 1', ['bug', 'factory', 'monitor']], ['Ops 1', ['monitor', 'ops']], ['Code 2', ['bug', 'monitor']]]);
+  assert.match(r.stdout, /handed to the factory: Code 1/);
+  assert.ok(l.calls('gh').some((c) => c[0] === 'label' && c[1] === 'create' && c[2] === 'factory'), 'the missing label is created');
+
+  const dry = lab();
+  const d = dry.run(FILE, ['--repo', 'o/r', '--fix', '1', '--dry-run'], JSON.stringify(findings));
+  assert.match(d.stdout, /would hand to the factory: Code 1/);
+  assert.deepEqual(dry.calls('gh').filter((c) => !(c[1] === 'list')), [], 'a dry run only reads');
+});
+
+test('a finding already filed is not handed to the factory again, and --fix takes a whole number', () => {
+  const l = lab({ issues: [{ number: 7, state: 'OPEN', title: 'Outbox', body: marker('azure:ca-backend:Outbox:outbox row dead') }] });
+  assert.equal(l.run(FILE, ['--repo', 'o/r', '--fix', '1'], JSON.stringify([finding()])).status, 0);
+  assert.ok(!l.calls('gh').some((c) => c.includes('factory')), 'a comment on an open issue adds no label');
+  assert.equal(lab().run(FILE, ['--repo', 'o/r', '--fix', 'all'], JSON.stringify([finding()])).status, 64);
+});
+
 test('what reaches an issue is redacted, and a finding without a fingerprint or kind is refused before anything is filed', () => {
   const l = lab();
   assert.equal(l.run(FILE, ['--repo', 'o/r'], JSON.stringify([finding({ summary: 'mail ada@example.com failed' })])).status, 0);
