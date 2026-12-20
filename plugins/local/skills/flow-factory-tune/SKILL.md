@@ -48,7 +48,7 @@ Read the report in this order, and open the runs behind each number before you b
 ## 4. Propose, don't apply
 
 At most three changes, each with: the evidence (counts from the report, two run links), the file it changes
-(`plugins/factory/prompts/*.md`, `instructions.md`, `surfaces.yml`, `gates.yml`, a hook, `run.sh`), and how it will be proven
+(`plugins/factory/factory.yml`, `plugins/factory/stages/*.md`, `instructions.md`, a hook, `run.sh`), and how it will be proven
 (a test seen failing, or an eval with its cost: `meta-writing` § 8). Then stop and wait. A change the user picks is
 made as any other change to this config.
 

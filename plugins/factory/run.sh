@@ -5,7 +5,8 @@
 #   run.sh respond 15    a reviewed pull request → the changes on its branch and one reply
 #   run.sh qa 15         a pull request    → tested against its issue: ready for a person, or a review of what failed
 # The caller provides `gh` and `claude` already signed in, and the config folder (install.sh --profile factory).
-# FACTORY_MODEL, FACTORY_BUDGET_USD (the run's spending cap) and FACTORY_OUT (transcript and summary) are optional.
+# What each stage may do and the defaults of every run are declared in factory.yml; FACTORY_MODEL, FACTORY_BUDGET_USD
+# and the other FACTORY_* variables it names override them, and FACTORY_OUT (transcript and summary) is optional.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -19,8 +20,18 @@ case "$stage" in
 esac
 [[ "$number" =~ ^[1-9][0-9]*$ ]] || usage
 
-# gates.yml and surfaces.yml are read through yq: a run without it would lose its gates and its review agents.
+# factory.yml is read through yq: a run without it would lose its tools, its limits, its gates and its review agents.
 yq --version > /dev/null 2>&1 || { echo "run.sh needs yq to read the factory's settings: brew install yq (macOS); GitHub's hosted runners have it." >&2; exit 1; }
+config="$here/factory.yml"
+# A value of factory.yml; a missing one stops the run. $stage is one of the names above, so it is safe in a yq
+# expression.
+declared() { local v; v=$(yq -r "$1" "$config") && [ -n "$v" ] && [ "$v" != null ] || { echo "run.sh: factory.yml has no $1." >&2; return 1; }; echo "$v"; }
+# The defaults, each unless the run's environment gives it.
+model=${FACTORY_MODEL:-$(declared .defaults.model)}
+budget=${FACTORY_BUDGET_USD:-$(declared .defaults.budgetUsd)}
+max_waiting=${FACTORY_MAX_WAITING:-$(declared .defaults.maxWaiting)}
+qa_rounds=${FACTORY_QA_ROUNDS:-$(declared .defaults.qaRounds)}
+refusal_repeats=${FACTORY_REFUSAL_REPEATS:-$(declared .defaults.refusalRepeats)}
 
 out=${FACTORY_OUT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/factory}
 mkdir -p "$out"
@@ -37,7 +48,7 @@ trap 'code=$?; if [ "$code" -eq 0 ]; then progress success; else progress failur
 # of them a new one only adds to a pile nobody is reading, so an issue run starts nothing and says why. The stages
 # that empty the pile (respond, qa, update) always run. Without FACTORY_APP_SLUG the app's pull requests can't be told.
 if [ "$stage" = issue ] && [ -n "${FACTORY_APP_SLUG:-}" ]; then
-  limit=${FACTORY_MAX_WAITING:-3}
+  limit=$max_waiting
   ready=$(gh pr list --app "$FACTORY_APP_SLUG" --state open --limit 100 --json number,isDraft | jq '[.[] | select(.isDraft | not)] | length')
   if [ "$ready" -ge "$limit" ]; then
     printf '%s pull requests of this factory wait for a review (the limit is %s), so this issue was not started: review or close one of them, then label the issue again.\n' \
@@ -50,7 +61,8 @@ fi
 
 # A person's text goes in after the placeholders are filled, and only ever as data: jq builds the quote, so
 # nothing in a title or a body is expanded by the shell or taken for a placeholder.
-prompt=$(<"$here/prompts/$stage.md")
+prompt_file=$(declared ".stages.$stage.prompt")
+prompt=$(<"$here/$prompt_file")
 prompt=${prompt//\{\{number\}\}/$number}
 quoted='((.body // "") | gsub("\r"; "") | split("\n") | map(if . == "" then ">" else "> " + . end) | join("\n"))'
 if [ "$stage" = issue ]; then
@@ -71,7 +83,7 @@ if [ "$stage" = comment ]; then
   prompt="$prompt"$'\n\n'"$quote"
 fi
 
-# Gates (gates.yml): work on an issue that changes a migration or a public contract stops for a person's sign-off.
+# Gates (factory.yml's `gates`): work on an issue that changes a migration or a public contract stops for a person's sign-off.
 # gates.mjs reads the issue's comments; an issue whose plan waits for that answer starts no model, and comments that
 # can't be read stop the run, since a gate that can't be read is no gate.
 gated=false gate_state=none
@@ -120,20 +132,13 @@ if [ "$stage" = respond ]; then
   prompt="$prompt"$'\n\n'"$quote"
 fi
 
-# A review reads and comments: no edit tool, no mode that accepts edits, no commit and no push. The token is the
-# real lock. No other stage may post a review: a review starts the respond stage, which would then start itself.
-tools=(Bash Read Edit Write Glob Grep) mode=acceptEdits never=('Bash(gh pr review*)')
-if [ "$stage" = review ]; then tools=(Bash Read Glob Grep Agent) mode=default never=('Bash(git commit*)' 'Bash(git push*)'); fi
-# QA tests and changes nothing; its verdict is posted for it, so the model cannot both fail it and say it passed.
-# The workflow marks a passed pull request ready, since that takes a token that can write the code.
-if [ "$stage" = qa ]; then
-  tools=(Bash Read Glob Grep) mode=default
-  never=('Bash(git commit*)' 'Bash(git push*)' 'Bash(gh pr review*)' 'Bash(gh pr comment*)' 'Bash(gh pr ready*)')
-fi
-# Bringing a branch up to date is a merge: the commits people reviewed stay the commits on the branch.
-# The respond stage was handed what it may act on: the rest of the conversation is not its to read.
-if [ "$stage" = respond ]; then never+=('Bash(gh pr view*comments*)' 'Bash(gh pr view*reviews*)' 'Bash(gh api*)'); fi
-if [ "$stage" = update ]; then never+=('Bash(git rebase*)' 'Bash(git push*--force*)' 'Bash(git push* -f*)'); fi
+# What the stage may use, its permission mode and what it is refused: factory.yml's `stages`. The token is the real
+# lock; these are the second. A stage with no tools or no mode there does not start.
+tools=() never=()
+while IFS= read -r t; do tools+=("$t"); done < <(yq -r ".stages.$stage.tools[]" "$config")
+while IFS= read -r t; do never+=("$t"); done < <(yq -r ".stages.$stage.never[]" "$config")
+mode=$(declared ".stages.$stage.mode")
+[ "${#tools[@]}" -gt 0 ] && [ "${#never[@]}" -gt 0 ] || { echo "run.sh: factory.yml gives the $stage stage no tools or no deny rules." >&2; exit 1; }
 
 # The merge of the base is started here, not by the model: its commands run in a sandbox that may not write some
 # files a merge touches (a workflow file the base changed, for one), and git stops at the first of them.
@@ -155,7 +160,7 @@ if [ "$stage" = qa ]; then
   failed=$(jq '[(.reviews[] | select(.body | contains("<!-- factory:qa fail")) | {at: .submittedAt, qa: "fail"}),
       (.comments[] | select(.body | contains("<!-- factory:qa pass")) | {at: .createdAt, qa: "pass"})]
     | sort_by(.at) | map(.qa) | reverse | (index("pass") // length)' <<< "$pr")
-  if [ "$failed" -ge "${FACTORY_QA_ROUNDS:-3}" ]; then
+  if [ "$failed" -ge "$qa_rounds" ]; then
     printf 'QA failed %s times in a row on this pull request, and the fixes did not make it pass: a person has to look before it runs again.\n\n<!-- factory:qa stopped %s -->\n' \
       "$failed" "$head" > "$out/$stage-$number.comment.md"
     echo stopped > "$out/qa-$number.verdict"
@@ -209,8 +214,8 @@ fi
 export PATH="$here/bin:$PATH"
 
 status=0
-claude -p "$prompt" --model "${FACTORY_MODEL:-sonnet}" --permission-mode "$mode" --allowedTools "${tools[@]}" \
-  --disallowedTools "${never[@]}" --max-budget-usd "${FACTORY_BUDGET_USD:-2}" --output-format stream-json --verbose < /dev/null > "$transcript" || status=$?
+claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" \
+  --disallowedTools "${never[@]}" --max-budget-usd "$budget" --output-format stream-json --verbose < /dev/null > "$transcript" || status=$?
 
 # A transcript cut short holds lines that are not JSON: read what parses, so a failed run still gets its summary.
 lines() { jq -R -r "fromjson? | $1" "$transcript" 2>/dev/null || true; }
@@ -225,7 +230,7 @@ refusals=$(lines 'select(.type == "user") | .message.content[]? | select(.type =
 # The same refusal again and again is a run spending its budget on one wall; it is counted by its first words, the
 # rule's reason, so the command that met it may differ each time.
 loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c | sort -rn \
-  | awk -v n="${FACTORY_REFUSAL_REPEATS:-3}" '$1 >= n { c = $1; sub(/^ *[0-9]+ /, ""); printf "- %d× %s\n", c, $0 }')
+  | awk -v n="$refusal_repeats" '$1 >= n { c = $1; sub(/^ *[0-9]+ /, ""); printf "- %d× %s\n", c, $0 }')
 {
   echo "## Factory: $stage #$number"
   echo
@@ -314,7 +319,7 @@ fi
 
 # The run's record, beside its summary: what measuring the factory over many runs reads.
 jq -n --arg stage "$stage" --argjson number "$number" --argjson status "$status" --argjson stats "$stats" \
-  --arg model "${FACTORY_MODEL:-sonnet}" --arg kit "$(git -C "$here" rev-parse HEAD 2> /dev/null)" \
+  --arg model "$model" --arg kit "$(git -C "$here" rev-parse HEAD 2> /dev/null)" \
   --arg verdict "${verdict:-}" --arg proof "${proof:-}" --arg scope "${scope:-}" --arg refusals "$refusals" \
   '{stage: $stage, number: $number, status: $status, model: $model, kit_ref: (if $kit == "" then null else $kit end)}
    + $stats

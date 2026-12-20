@@ -110,3 +110,17 @@ starts local. Phase 1 files issues only, no fixes, for a week.
   does in one place (errors, logs, analytics, the monitor's findings), built on the same sources or on an open-source
   backend (SigNoz, MIT, OpenTelemetry) that HQ reads.
 
+
+## Audit — factory settings into factory.yml (2026-12-20)
+
+**Blocking**
+- `plugins/factory/run.sh:125-136`: each stage's tools, permission mode and deny patterns live in `if`s → `factory.yml` `stages`.
+- `run.sh:40,158,212-213,228,317`: model, budget, max waiting, QA rounds, refusal repeats are inline defaults → `factory.yml` `defaults`.
+- `.github/workflows/factory.yml:37-47`: the same defaults again (sonnet, 2, 3) → empty inputs, so `factory.yml` decides (owner script: guarded file).
+
+**Cosmetic**
+- `prompts/` → `stages/`, as the Open Factory Spec lays a stage's prompt out.
+- `gates.yml` and `surfaces.yml` → sections of `factory.yml`, one file to read.
+
+**Untested**
+- Nothing: `test/factory.test.mjs` pins every stage's tools, mode and deny patterns and the defaults; it stays as is.

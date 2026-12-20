@@ -28,18 +28,23 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   each run (`$RUNNER_TEMP` is emptied between jobs), and pass `--profile factory` every time: a folder installed
   with one profile refuses the other until `--uninstall`.
 - The runner needs `jq` and `node`: without them the hooks let everything through. `run.sh` also needs `yq`, to read
-  `gates.yml` and `surfaces.yml`, and stops without it (GitHub's hosted runners have it; on a Mac, `brew install yq`).
+  `factory.yml`, and stops without it (GitHub's hosted runners have it; on a Mac, `brew install yq`).
 - The deny rules are the second lock. A command spelled another way gets past a pattern (a script, `bash -c`, a
   default branch with another name), so the first lock is the server's: a ruleset on the default branch, and a
   token for the run that can open a pull request and nothing more.
+- **`plugins/factory/factory.yml` declares the factory**, laid out after the Open Factory Spec: the `defaults` of
+  every run (model, budget, the limits below), each stage's prompt (`stages/<name>.md`), tools, permission mode and
+  deny rules, the `gates`, and the `reviewAgents`. Read it first; the logic stays in `run.sh` and `lib/`. A run's
+  environment overrides a default (`FACTORY_MODEL`, `FACTORY_BUDGET_USD`, `FACTORY_MAX_WAITING`,
+  `FACTORY_QA_ROUNDS`, `FACTORY_REFUSAL_REPEATS`), and a stage or a value missing from the file stops the run.
 - `plugins/factory/run.sh <stage> <number>` runs one stage in a checkout: `issue` (an issue to a draft pull request,
   or a comment that says what blocks), `review` (one comment review, with no edit tool), `respond` (a reviewed
   pull request to changes on its branch and one reply), `update` (a pull request in conflict merged up to date
   with its base, never rebased), `comment` (a `/factory` comment answered or carried out) and `qa` (a pull request
   tested against its issue, with no edit tool: ready for a person, or a review of what failed). Only `review` and
   `qa` post a review, since a review is what starts `respond`. The issue's text reaches the prompt as a quote, and so do, in `respond`, the reviews and open comments on lines of people who can push to the repository (and the app's own QA review); the others are counted, never quoted, and that stage may not read them with `gh`. Each run has a spending cap
-  (`FACTORY_BUDGET_USD`, 2 by default) and leaves a summary: result, commands, refusals, cost. A refusal met
-  `FACTORY_REFUSAL_REPEATS` times (3 by default), counted by the rule's reason, is a loop: the summary lists it, and
+  (`defaults.budgetUsd`) and leaves a summary: result, commands, refusals, cost. A refusal met
+  `defaults.refusalRepeats` times, counted by the rule's reason, is a loop: the summary lists it, and
   an `issue` run comments it on the issue, since what the rule protects needs a person.
 - Each run also leaves a record, `<stage>-<number>.json` beside its summary: stage, status, model, the kit's
   commit, turns, cost and duration (`null` when the run was cut short, never 0), and for review and qa the verdict,
@@ -65,7 +70,7 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   their prompt as data: the tests that existed and were changed or deleted, the assertions each lost, and the diff's
   size against `FACTORY_MAX_LINES` (400). Both stages read those first; QA fails a changed test or a lost assertion
   the issue did not ask for.
-- `plugins/factory/surfaces.yml` picks the review subagents of the `review` stage from what the change touches:
+- `factory.yml`'s `reviewAgents` pick the review subagents of the `review` stage from what the change touches:
   `critic` and `verifier` always, `security-reviewer` for workflows, auth, Terraform, Dockerfiles and
   Electron's main and preload, `parity-checker` for an API contract, shared Kotlin and the mobile apps. The stage's
   prompt names them, and it may start them (`Agent`); they read, like the stage.
@@ -106,11 +111,12 @@ jobs:
   `claude-code-oauth-token` (`claude setup-token`, tied to one person's subscription). The commands the model runs
   don't see it (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`).
 - **The profile** is installed into the runner's own `~/.claude`, at `kit-ref` (`main`, or a commit to pin it).
-  `stacks`, `model`, `budget-usd`, `max-waiting` and `claude-code-version` are inputs.
-- **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (3)
+  `stacks`, `model`, `budget-usd`, `max-waiting` and `claude-code-version` are inputs; `model`, `budget-usd` and
+  `max-waiting` are empty unless a caller sets them, so `factory.yml` decides.
+- **Back-pressure**: a pull request QA passed is ready, not a draft, and waits for a person. While `max-waiting` (`defaults.maxWaiting`)
   of the app's pull requests wait, an `issue` run starts no model: it comments why on the issue, to be labelled
   again once one is reviewed. The stages that empty the pile (`respond`, `qa`, `update`) always run.
-- **Gates** (`plugins/factory/gates.yml`, in the shape of the Open Factory Spec's gates: `when`, `prompt`,
+- **Gates** (`factory.yml`'s `gates`, in the shape of the Open Factory Spec's gates: `when`, `prompt`,
   `outputs`): work on an issue that adds a migration or changes a public contract stops for a person's sign-off
   before it is built (`plugins/factory/lib/gates.mjs`).
   - The `issue` stage is told the gates. A run that finds one open builds nothing and answers with the plan, its
@@ -177,7 +183,7 @@ jobs:
   number. It tests the change against the issue it closes, and changes nothing. Its last line is the verdict, which
   `run.sh` posts: a pass is a comment, and the workflow then marks the pull request ready for review with a token made
   after the run (that takes write access to the code, which the qa run's token never has); a failure is a review, so the
-  respond stage fixes it and QA runs again. After three failures in a row (`FACTORY_QA_ROUNDS`) it stops and says a
+  respond stage fixes it and QA runs again. After `defaults.qaRounds` failures in a row it stops and says a
   person has to look. A person's review of a pull request in `Ready for HR` starts the same respond → QA loop.
 - **Asking for a change** is a review on the pull request, of type comment or request changes, with or without
   comments on lines: the respond stage checks each request, then changes the branch or answers with the evidence.

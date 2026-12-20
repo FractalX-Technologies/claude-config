@@ -1,0 +1,117 @@
+# The software factory, declared in one file: the defaults of every run, what each stage may do, the gates where
+# an issue's work waits for a person, and the review agents a change calls for. Laid out after the Open Factory Spec
+# (github.com/warpdotdev/open-factory-spec), without its runtime: run.sh and lib/*.mjs read this file through yq, and
+# the logic stays in the code (people's text quoted as data, QA's proof checked, who may answer a gate).
+# Globs: `**/` any folders (none too), `*` within one name.
+
+# A run's environment overrides each one (the reusable workflow passes its inputs that way).
+defaults:
+  model: sonnet           # FACTORY_MODEL
+  budgetUsd: 2            # FACTORY_BUDGET_USD: the most one run may spend
+  maxWaiting: 3           # FACTORY_MAX_WAITING: ready pull requests waiting for a person before an issue run starts nothing
+  qaRounds: 3             # FACTORY_QA_ROUNDS: failed QA rounds in a row before a person has to look
+  refusalRepeats: 3       # FACTORY_REFUSAL_REPEATS: the same refusal this often is a loop
+
+# One Claude Code session per stage, started by `run.sh <stage> <number>`. `prompt` is the stage's instructions,
+# `tools` what it may use, `mode` its permission mode, and `never` what it is refused even if a rule would allow it.
+# Only review and qa post a review: a review starts respond, which would otherwise start itself.
+stages:
+  issue:
+    does: An issue to a draft pull request, or a comment that says what blocks it.
+    prompt: stages/issue.md
+    tools: [Bash, Read, Edit, Write, Glob, Grep]
+    mode: acceptEdits
+    never: ["Bash(gh pr review*)"]
+
+  review:
+    does: One review of type comment, with the review agents the change calls for. It reads; it never edits.
+    prompt: stages/review.md
+    tools: [Bash, Read, Glob, Grep, Agent]
+    mode: default
+    never: ["Bash(git commit*)", "Bash(git push*)"]
+
+  respond:
+    does: The changes a review asked for, on the pull request's branch, and one reply. It acts on what it was
+      handed, from people who can push, and may not fetch the rest of the conversation itself.
+    prompt: stages/respond.md
+    tools: [Bash, Read, Edit, Write, Glob, Grep]
+    mode: acceptEdits
+    never: ["Bash(gh pr review*)", "Bash(gh pr view*comments*)", "Bash(gh pr view*reviews*)", "Bash(gh api*)"]
+
+  update:
+    does: A pull request in conflict merged up to date with its base. A merge, never a rebase, so the commits
+      people reviewed stay on the branch.
+    prompt: stages/update.md
+    tools: [Bash, Read, Edit, Write, Glob, Grep]
+    mode: acceptEdits
+    never: ["Bash(gh pr review*)", "Bash(git rebase*)", "Bash(git push*--force*)", "Bash(git push* -f*)"]
+
+  comment:
+    does: A `/factory` comment answered or carried out, a gate's answer included.
+    prompt: stages/comment.md
+    tools: [Bash, Read, Edit, Write, Glob, Grep]
+    mode: acceptEdits
+    never: ["Bash(gh pr review*)"]
+
+  qa:
+    does: A pull request tested against its issue. It changes nothing; run.sh posts its verdict, so the model can't
+      both fail it and say it passed.
+    prompt: stages/qa.md
+    tools: [Bash, Read, Glob, Grep]
+    mode: default
+    never: ["Bash(git commit*)", "Bash(git push*)", "Bash(gh pr review*)", "Bash(gh pr comment*)", "Bash(gh pr ready*)"]
+
+# Where an issue's work stops for a person's sign-off before it is built (the spec's gates). The issue stage is told
+# each `when`; a run that finds one open answers with a plan, posted on the issue with `prompt` and `outputs`.
+# `paths` are the second lock: the review stage marks a pull request that changes them. Read by lib/gates.mjs.
+gates:
+  schema_signoff:
+    when: >-
+      The change adds or edits a database migration or schema, or changes a public API contract: an OpenAPI spec,
+      a route, or the shape of a request, a response or an event that another app or service reads.
+    paths:
+      - "**/migrations/**"
+      - "**/Migrations/**"
+      - "**/migration/**"
+      - "**/*.sql"
+      - "**/*.prisma"
+      - "**/openapi*.yaml"
+      - "**/openapi*.yml"
+      - "**/openapi*.json"
+      - "**/*.graphql"
+      - "**/*.proto"
+    prompt: Read the plan and say whether this schema or contract change may be built.
+    outputs: "`/factory approve` to build it, or `/factory revise <what to change>` for a new plan."
+
+# The review stage's subagents: `always` on every pull request, and each surface's agent when the pull request
+# changes a file in its `paths`, so a change to a workflow gets the security review whether or not the model
+# thinks of it. Read by lib/surfaces.mjs.
+reviewAgents:
+  always: [critic, verifier]
+  surfaces:
+    - agent: security-reviewer
+      paths:
+        - ".github/workflows/**"
+        - ".github/actions/**"
+        - "**/auth/**"
+        - "**/*auth*.*"
+        - "**/*.tf"
+        - "**/*.tfvars"
+        - "**/Dockerfile"
+        - "**/src/main/**"
+        - "**/src/preload/**"
+        - "**/middleware.ts"
+        - "**/settings.json"
+        - "**/.env.example"
+    - agent: parity-checker
+      paths:
+        - "**/openapi*.yaml"
+        - "**/openapi*.yml"
+        - "**/openapi*.json"
+        - "**/commonMain/**"
+        - "**/androidApp/**"
+        - "**/iosApp/**"
+        - "**/composeApp/**"
+        - "**/TestIds.kt"
+        - "**/strings.xml"
+        - "**/Localizable.xcstrings"

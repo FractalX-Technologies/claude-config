@@ -1,4 +1,4 @@
-// The factory's gates (gates.yml): points where an issue's work stops for a person's sign-off before it is built.
+// The factory's gates (factory.yml's `gates`): points where an issue's work stops for a person's sign-off before it is built.
 //   gates.mjs brief <issue> [comment id]  the prompt's Gates section; first line `STATE: <state>`
 //   gates.mjs post <answer file>          the sign-off request from a run's answer: exit 1 none asked, 2 unknown gate
 //   gates.mjs check <pull request>        for the review stage: the files the pull request changed in a gate's paths
@@ -13,7 +13,7 @@ import { readSettings } from './config.mjs';
 import { changesSince } from './git.mjs';
 import { matches } from './glob.mjs';
 
-const { gates } = readSettings('gates.yml');
+const { gates } = readSettings();
 const MAY_START = fileURLToPath(new URL('../may-start.sh', import.meta.url));
 const MARKER = /<!-- factory-gate:([a-z0-9_]+) -->\s*$/;
 const APPROVE = /^\/factory approve\s*$/;
@@ -76,7 +76,7 @@ function post(file) {
   const name = lines[0].replace(/^[\s*#_`]+|[\s*_`]+$/g, '').match(/^GATE:\s*([a-z0-9_]+)$/)?.[1];
   if (!name) return 1;
   if (!Object.hasOwn(gates, name)) {
-    console.log(`This run asked for a sign-off on gate \`${name}\`, which this factory does not have (\`gates.json\`), so it built nothing. Say in the issue how the work should go, then label it again.`);
+    console.log(`This run asked for a sign-off on gate \`${name}\`, which this factory does not have (\`factory.yml\`), so it built nothing. Say in the issue how the work should go, then label it again.`);
     return 2;
   }
   const g = gates[name];

@@ -35,16 +35,17 @@ on:
         type: string
         default: none
       model:
+        description: The model of every stage; empty for factory.yml's defaults.model
         type: string
-        default: sonnet
+        default: ""
       budget-usd:
-        description: The most one run may spend
+        description: The most one run may spend; empty for factory.yml's defaults.budgetUsd
         type: string
-        default: "2"
+        default: ""
       max-waiting:
-        description: An issue run starts nothing while this many of the app's pull requests wait for a person
+        description: An issue run starts nothing while this many of the app's pull requests wait for a person; empty for factory.yml's defaults.maxWaiting
         type: string
-        default: "3"
+        default: ""
       board:
         description: Number of the owner's project whose Status follows the issue; 0 for none
         type: number

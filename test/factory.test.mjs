@@ -167,7 +167,7 @@ test('a stage that changes code may edit; the review stage may not, and neither 
   }
   const l = lab();
   assert.equal(l.run(RUN, ['review', '12']).status, 0);
-  // Agent starts the review subagents surfaces.yml picks; they read, like the stage itself.
+  // Agent starts the review subagents factory.yml's reviewAgents pick; they read, like the stage itself.
   assert.deepEqual(l.flag('--allowedTools'), ['Bash', 'Read', 'Glob', 'Grep', 'Agent']);
   assert.deepEqual(l.flag('--permission-mode'), ['default']);
 });
@@ -1008,15 +1008,18 @@ test('below the limit, on the stages that empty the pile, or with no app named, 
   assert.ok(existsSync(path.join(unnamed.dir, 'claude-args.json')));
 });
 
-test('the workflow tells run.sh the app and the limit, so back-pressure is on wherever the factory runs', () => {
+// factory.yml holds the defaults: the workflow's inputs are empty unless a caller sets them, so the two never differ.
+test('the workflow tells run.sh the app and the limit, and leaves the defaults to factory.yml', () => {
   const yaml = readFileSync(WORKFLOW, 'utf8');
-  assert.match(yaml, /\n {6}max-waiting:\n {8}description: [^\n]+\n {8}type: string\n {8}default: "3"\n/);
+  for (const input of ['model', 'budget-usd', 'max-waiting']) {
+    assert.match(yaml, new RegExp(`\\n {6}${input}:\\n {8}description: [^\\n]*factory\\.yml[^\\n]*\\n {8}type: string\\n {8}default: ""\\n`), input);
+  }
   assert.match(yaml, /\n {10}FACTORY_APP_SLUG: \$\{\{ steps\.app\.outputs\.app-slug \}\}\n/);
   assert.match(yaml, /\n {10}FACTORY_MAX_WAITING: \$\{\{ inputs\.max-waiting \}\}\n/);
 });
 
 // ── gates ───────────────────────────────────────────────────────────────────────────────────────────────────────
-// gates.yml lists where an issue's work stops for a person's sign-off (a migration, a public contract). The model
+// factory.yml's gates list where an issue's work stops for a person's sign-off (a migration, a public contract). The model
 // judges whether a gate opens and answers with the plan; run.sh posts it. Only the app's own gate comment and the
 // unedited answers of people who can push count, and an answer is used by the run it started.
 const APP = { FACTORY_APP_SLUG: 'factory-app', GH_REPO: 'o/r' };
@@ -1027,7 +1030,7 @@ const personSaid = (id, login, body, extra = {}) => ({ id, user: { login, type: 
 const answered = (body, extra) => lab({ issueComments: [gateComment(), personSaid(42, 'lead', body, extra)],
   permissions: { lead: 'write', stranger: 'read' }, comments: { 42: personSaid(42, 'lead', body) } });
 
-// gates.yml and surfaces.yml are read through yq: a run without it would lose its gates and its review agents.
+// factory.yml is read through yq: a run without it would lose its tools, its limits, its gates and its review agents.
 test('a run on a machine without yq stops before any model, and says what to install', () => {
   const l = lab();
   writeFileSync(path.join(l.dir, 'bin', 'yq'), '#!/usr/bin/env bash\nexit 127\n');
@@ -1166,8 +1169,21 @@ test('the review stage starts the review subagents that what the change touches 
   assert.doesNotMatch(docs, /security-reviewer|parity-checker/);
 });
 
-test('surfaces.yml names only review agents the kit has', () => {
-  const { always, surfaces } = readSettings('surfaces.yml');
+// factory.yml declares what run.sh runs: every stage it accepts, each with a prompt that exists, tools, a mode and
+// deny rules, and every default it reads.
+test('factory.yml declares every stage run.sh runs and every default it reads', () => {
+  const { defaults, stages } = readSettings();
+  const usage = readFileSync(RUN, 'utf8').match(/usage: run\.sh ([a-z|]+) <number>/)[1].split('|').concat('comment');
+  assert.deepEqual(Object.keys(stages).sort(), [...new Set(usage)].sort());
+  for (const [name, stage] of Object.entries(stages)) {
+    assert.ok(existsSync(path.join(KIT, 'plugins/factory', stage.prompt)), `${name}: ${stage.prompt}`);
+    assert.ok(stage.tools.length > 0 && stage.never.length > 0 && ['default', 'acceptEdits'].includes(stage.mode), name);
+  }
+  for (const key of ['model', 'budgetUsd', 'maxWaiting', 'qaRounds', 'refusalRepeats']) assert.ok(defaults[key] !== undefined, key);
+});
+
+test('factory.yml names only review agents the kit has', () => {
+  const { always, surfaces } = readSettings().reviewAgents;
   for (const agent of [...always, ...surfaces.map((s) => s.agent)]) {
     assert.ok(existsSync(path.join(KIT, 'plugins/core/agents', `${agent}.md`)), agent);
   }
