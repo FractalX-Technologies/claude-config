@@ -42,6 +42,8 @@ Read the report in this order, and open the runs behind each number before you b
   stage writes code before a test, or tests that fail for the wrong reason: its prompt, not QA, is what to change.
 - **Scope.** Runs over the line limit, or that changed an existing test, point at issues too big for one run, or at
   a prompt that lets the model rewrite tests.
+- **Scores.** A scorer whose mean drops, or many `insufficient_evidence` labels, points at runs that don't show
+  their test going red then green: the stage's prompt, before the scorer's rubric.
 - **Failed runs and cost.** A stage whose median turns or cost stands out, and the runs that failed: read their
   summaries (`gh run view <id> --log`).
 
@@ -49,7 +51,8 @@ Read the report in this order, and open the runs behind each number before you b
 
 At most three changes, each with: the evidence (counts from the report, two run links), the file it changes
 (`plugins/factory/factory.yml`, `plugins/factory/stages/*.md`, `instructions.md`, a hook, `run.sh`), and how it will be proven
-(a test seen failing, or an eval with its cost: `meta-writing` § 8). Then stop and wait. A change the user picks is
+(a test seen failing, an eval with its cost: `meta-writing` § 8, or for a model or budget change a benchmark suite
+with its cost: `factory-bench`, `docs/factory.md`). Then stop and wait. A change the user picks is
 made as any other change to this config.
 
 **Done when** the user has the report and the proposals, each with its evidence, or the report and "too few runs

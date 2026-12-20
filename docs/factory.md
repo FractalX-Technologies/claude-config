@@ -34,9 +34,12 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   token for the run that can open a pull request and nothing more.
 - **`plugins/factory/factory.yml` declares the factory**, laid out after the Open Factory Spec: the `defaults` of
   every run (model, budget, the limits below), each stage's prompt (`stages/<name>.md`), tools, permission mode and
-  deny rules, the `gates`, and the `reviewAgents`. Read it first; the logic stays in `run.sh` and `lib/`. A run's
+  deny rules, the `gates`, the `scorers` and the `reviewAgents`. Read it first; the logic stays in `run.sh` and `lib/`. A run's
   environment overrides a default (`FACTORY_MODEL`, `FACTORY_BUDGET_USD`, `FACTORY_MAX_WAITING`,
   `FACTORY_QA_ROUNDS`, `FACTORY_REFUSAL_REPEATS`), and a stage or a value missing from the file stops the run.
+- **`factory.schema.json`** describes every field of `factory.yml`: an editor with the YAML language server
+  completes and checks it (the file's first line points at it), and `run.sh` checks it before the model starts, so a
+  typo (`tols:`, a mode that does not exist, a sampling rate over 100) stops the run with the field named.
 - `plugins/factory/run.sh <stage> <number>` runs one stage in a checkout: `issue` (an issue to a draft pull request,
   or a comment that says what blocks), `review` (one comment review, with no edit tool), `respond` (a reviewed
   pull request to changes on its branch and one reply), `update` (a pull request in conflict merged up to date
@@ -48,12 +51,52 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   an `issue` run comments it on the issue, since what the rule protects needs a person.
 - Each run also leaves a record, `<stage>-<number>.json` beside its summary: stage, status, model, the kit's
   commit, turns, cost and duration (`null` when the run was cut short, never 0), and for review and qa the verdict,
-  the `factory-prove` line and the `factory-scope` line, with the refusals counted. The workflow keeps it for 90
+  the `factory-prove` line and the `factory-scope` line, with the refusals counted, and its `scores`.
+- **Scorers** (`factory.yml`'s `scorers`, the spec's scorers) grade a finished run: `score.sh` gives a judge with no
+  tools the scorer's rubric (`scorers/<name>.md`), the run's summary and its diff, and the judge's last line
+  `SCORE: <label>` names one of its labels: `approve` (1), `insufficient_evidence` (0.5, the change looks right but
+  the run does not show its test red then green), `block` (0). The label, its score and whether it reached
+  `passingScore` go into the record and the summary; a judge that names no label scores `null`, never a pass. Runs
+  are scored in a workflow, or locally with `FACTORY_SCORE=1`; each judge is a paid call, capped by the scorer's
+  `budgetUsd`, and `samplingRate` scores only that percent of runs. A score informs; it blocks nothing. The workflow keeps it for 90
   days, as an artifact of every run; the transcript stays opt-in (`keep-transcript`).
 - `plugins/factory/bin/factory-report <folder>` sums the records found under a folder (as `gh run download` lays out
   the `factory-record-*` artifacts): runs, failures, cost and median turns per stage, QA verdicts and proofs,
-  scope, and the rules that refused the most. The `flow-factory-tune` skill downloads them, reads the report and
+  scope, each scorer's mean and labels, and the rules that refused the most. The `flow-factory-tune` skill downloads them, reads the report and
   proposes changes; it applies none.
+- **Benchmarks** (the spec's benchmarks): `plugins/factory/bin/factory-bench <suite dir> [--runs n] [--score]`,
+  run from a clone of the app, replays a suite's tasks through the `issue` stage under each configuration (a model,
+  a budget) and says how many each solved, and at what cost. A suite lives in the app, in
+  `.github/factory/benchmarks/<suite>/`:
+
+  ```yaml
+  # suite.yml
+  name: Sonnet or Opus for issues
+  configurations:
+    - name: sonnet
+      model: sonnet
+    - name: opus
+      model: opus
+      budgetUsd: 5
+  tasks: [slug-spaces]
+  ```
+
+  ```yaml
+  # tasks/slug-spaces.yml: a pull request already merged, replayed from its base
+  title: Slugs keep their spaces
+  prompt: |
+    "Fresh  Bread" gives "fresh--bread"; expected "fresh-bread".
+  startingRef: <the base commit, in full>
+  check:
+    ref: <the merged commit, in full>
+    paths: [test/slug.test.mjs]   # the held-back tests, brought in after the run
+    command: node --test test/slug.test.mjs
+  ```
+
+  Each run works in a scratch worktree of the commit, with a `gh` that refuses everything and no `git push`, so it
+  reaches no one; the worktree is removed afterwards. The held-back tests, from the commit that solved the task,
+  decide whether the run solved it too. Every run is a paid session: a suite of 5 tasks, 2 configurations and 3 runs
+  is 30 of them. Results go to `results.json` in `--out`.
 - `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
   aside, since the run that waits is one of them.
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own

@@ -66,8 +66,24 @@ const qa = {
   tests_changed: records.filter((r) => /tests_changed=\S/.test(r.scope ?? '')).length,
 };
 
+// Each scorer's mean over the runs its judge labelled; a run with no label is counted, never scored as zero.
+const scores = {};
+for (const s of records.flatMap((r) => r.scores ?? [])) {
+  const t = (scores[s.scorer] ??= { runs: 0, scored: 0, mean: null, passed: 0, labels: {}, sum: 0 });
+  t.runs += 1;
+  if (typeof s.score !== 'number') continue;
+  t.scored += 1;
+  t.sum += s.score;
+  if (s.passed) t.passed += 1;
+  t.labels[s.label] = (t.labels[s.label] ?? 0) + 1;
+}
+for (const t of Object.values(scores)) {
+  t.mean = t.scored ? Math.round((t.sum / t.scored) * 100) / 100 : null;
+  delete t.sum;
+}
+
 if (json) {
-  console.log(JSON.stringify({ runs: records.length, stages, refusals, qa }, null, 2));
+  console.log(JSON.stringify({ runs: records.length, stages, refusals, qa, scores }, null, 2));
   process.exit(0);
 }
 const money = (n) => `$${n.toFixed(2)}`;
@@ -78,6 +94,11 @@ for (const [stage, s] of Object.entries(stages)) {
 }
 const proofLine = Object.entries(proofs).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
 out.push('', `QA: ${qa.pass} pass, ${qa.fail} fail. Proofs: ${proofLine}.`,
-  `Scope: ${qa.over_limit} over the line limit, ${qa.tests_changed} changed an existing test.`, '', '## Refusals');
+  `Scope: ${qa.over_limit} over the line limit, ${qa.tests_changed} changed an existing test.`);
+for (const [name, t] of Object.entries(scores)) {
+  const labels = Object.entries(t.labels).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
+  out.push(`Score ${name}: mean ${t.mean ?? '-'} over ${t.scored} of ${t.runs} runs, ${t.passed} passed (${labels}).`);
+}
+out.push('', '## Refusals');
 out.push(...(refusals.length ? refusals.slice(0, 10).map((r) => `- ${r.refusals}× in ${r.runs} runs: ${r.text}`) : ['- none']));
 console.log(out.join('\n'));

@@ -4,11 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSettings } from '../plugins/factory/lib/config.mjs';
+import { validate } from '../plugins/factory/lib/schema.mjs';
 
 const KIT = process.env.KIT_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUN = path.join(KIT, 'plugins/factory/run.sh');
@@ -26,7 +27,7 @@ const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'O
 const ISSUE = { number: 12, title: 'slugify drops accents', author: { login: 'someone' }, body: 'First line.\n\nExpected: `creme-brulee`.' };
 
 // A folder with a `claude` that records its arguments and prints a transcript, and a `gh` that answers from files.
-function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = [], checks = [], permissions = {}, prs = {}, comments = {}, threads = [], issueComments = [] } = {}) {
+function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = [], checks = [], permissions = {}, prs = {}, comments = {}, threads = [], issueComments = [], judge = null } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-'));
   mkdirSync(path.join(dir, 'bin'));
   mkdirSync(path.join(dir, 'work'));
@@ -36,6 +37,13 @@ function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = []
   };
   script('claude', `#!/usr/bin/env node
 const fs = require('fs');
+// A scorer's judge is a second claude call: it gets its own answer, and its arguments apart.
+const judging = (process.argv[process.argv.indexOf('-p') + 1] ?? '').startsWith('You score');
+if (judging) {
+  fs.writeFileSync(${JSON.stringify(path.join(dir, 'judge-args.json'))}, JSON.stringify(process.argv.slice(2)));
+  console.log(JSON.stringify(${JSON.stringify(judge ?? RESULT)}));
+  process.exit(0);
+}
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-args.json'))}, JSON.stringify(process.argv.slice(2)));
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-path'))}, process.env.PATH);
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'claude-env'))}, Object.entries(process.env).map(([k, v]) => k + '=' + v).join('\\n'));
@@ -1143,6 +1151,141 @@ test('the review of a pull request that changes a gate\'s paths marks it, and na
   assert.equal(signed.run(RUN, ['review', '15'], APP).status, 0);
   assert.match(readFileSync(path.join(signed.dir, 'comment.md'), 'utf8'), /`lead` signed off gate `schema_signoff` on #12/);
   assert.ok(!signed.gh().some((c) => c.includes('--add-label')), signed.gh().join('\n'));
+});
+
+// ── factory.schema.json ─────────────────────────────────────────────────────────────────────────────────────────
+// The schema the editor reads (the file's first line) and every reader checks: a typo stops a run before the model.
+const SCHEMA = JSON.parse(readFileSync(path.join(KIT, 'plugins/factory/factory.schema.json'), 'utf8'));
+
+test('factory.yml follows factory.schema.json, and the editor is pointed at it', () => {
+  assert.deepEqual(validate(readSettings(), SCHEMA), []);
+  assert.match(readFileSync(path.join(KIT, 'plugins/factory/factory.yml'), 'utf8'), /^# yaml-language-server: \$schema=\.\/factory\.schema\.json\n/);
+});
+
+test('the schema names the typo, the wrong value and the missing field', () => {
+  const broken = structuredClone(readSettings());
+  broken.stages.qa.tols = broken.stages.qa.tools;
+  delete broken.stages.qa.tools;
+  broken.stages.review.mode = 'bypassPermissions';
+  broken.scorers.implementation.samplingRate = 150;
+  broken.defaults.budgetUsd = '2';
+  assert.deepEqual(validate(broken, SCHEMA).sort(), [
+    'defaults.budgetUsd: should be a number',
+    'scorers.implementation.samplingRate: should be at most 100',
+    'stages.qa.tols: not a field factory.yml has',
+    'stages.qa: missing tools',
+    'stages.review.mode: "bypassPermissions" is not one of default, acceptEdits',
+  ]);
+});
+
+test('run.sh stops on a factory.yml that breaks the schema, before the model starts', () => {
+  const copy = mkdtempSync(path.join(os.tmpdir(), 'factory-copy-'));
+  cpSync(path.join(KIT, 'plugins/factory'), copy, { recursive: true });
+  const yml = path.join(copy, 'factory.yml');
+  writeFileSync(yml, readFileSync(yml, 'utf8').replace('mode: default', 'mode: bypassPermissions'));
+  const l = lab();
+  const r = l.run(path.join(copy, 'run.sh'), ['review', '18']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /factory\.yml breaks factory\.schema\.json:\n.*mode: "bypassPermissions" is not one of/);
+  assert.ok(!existsSync(path.join(l.dir, 'claude-args.json')), 'the model did not start');
+});
+
+test('every scorer grades stages that exist, with a rubric beside factory.yml', () => {
+  const { scorers, stages } = readSettings();
+  for (const [name, s] of Object.entries(scorers)) {
+    for (const stage of s.stages) assert.ok(stage in stages, `${name} grades ${stage}`);
+    assert.ok(existsSync(path.join(KIT, 'plugins/factory', s.rubric)), `${name}'s rubric ${s.rubric}`);
+    assert.equal(new Set(s.labels.map((l) => l.value)).size, s.labels.length, `${name}'s labels are distinct`);
+  }
+});
+
+// ── scorers ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// factory.yml's scorers grade a finished run with a judge that has no tools: its last line names one of the
+// scorer's labels, and the label's score goes into the run's record and summary for factory-report to sum.
+const judged = (result) => ({ ...RESULT, result });
+
+test('a scored run asks a judge with no tools, and records the label it chose with its score', () => {
+  const l = lab({ judge: judged('Tests ran red, then green.\n\nSCORE: approve') });
+  assert.equal(l.run(RUN, ['issue', '12'], { FACTORY_SCORE: '1' }).status, 0);
+  const judge = JSON.parse(readFileSync(path.join(l.dir, 'judge-args.json'), 'utf8'));
+  assert.deepEqual(judge.slice(judge.indexOf('--tools') + 1, judge.indexOf('--tools') + 2), ['']);
+  const prompt = judge[judge.indexOf('-p') + 1];
+  assert.match(prompt, /^You score one run of the factory's `issue` stage/);
+  assert.match(prompt, /`insufficient_evidence` \(0\.5\)/);
+  assert.match(prompt, /## Factory: issue #12/);
+  const r = record(l, 'issue', 12);
+  assert.deepEqual(r.scores, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true }]);
+  assert.match(readFileSync(path.join(l.dir, 'out', 'issue-12.md'), 'utf8'), /### Score\n- implementation: approve \(1(\.0)?\) · passed/);
+});
+
+test('a judge whose last line names no label of the scorer scores nothing, and a run outside a workflow is not scored', () => {
+  const l = lab({ judge: judged('Looks fine to me.\n\nSCORE: great') });
+  assert.equal(l.run(RUN, ['issue', '12'], { FACTORY_SCORE: '1' }).status, 0);
+  assert.deepEqual(record(l, 'issue', 12).scores, [{ scorer: 'implementation', label: null, score: null, passed: null }]);
+  const local = lab();
+  assert.equal(local.run(RUN, ['issue', '12']).status, 0);
+  assert.ok(!existsSync(path.join(local.dir, 'judge-args.json')));
+  assert.deepEqual(record(local, 'issue', 12).scores, []);
+});
+
+test('factory-report averages each scorer over the runs it scored, apart from the runs whose judge chose no label', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'scores-'));
+  const runOf = (n, scores) => writeFileSync(path.join(dir, `issue-${n}.json`), JSON.stringify({ stage: 'issue', number: n, status: 0, cost_usd: 0.1, turns: 3, scores }));
+  runOf(1, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true }]);
+  runOf(2, [{ scorer: 'implementation', label: 'block', score: 0, passed: false }]);
+  runOf(3, [{ scorer: 'implementation', label: null, score: null, passed: null }]);
+  const report = JSON.parse(execFileSync('node', [path.join(KIT, 'plugins/factory/lib/factory-report.mjs'), '--json', dir], { encoding: 'utf8' }));
+  assert.deepEqual(report.scores, { implementation: { runs: 3, scored: 2, mean: 0.5, passed: 1, labels: { approve: 1, block: 1 } } });
+});
+
+// ── benchmarks ──────────────────────────────────────────────────────────────────────────────────────────────────
+// factory-bench replays a suite's tasks through the issue stage under each configuration, offline, from the commit
+// each task pins, and the task's held-back tests decide whether the run solved it.
+const BENCH = path.join(KIT, 'plugins/factory/bin/factory-bench');
+
+test('factory-bench runs each task under each configuration and lets the held-back tests decide', () => {
+  const repo = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW, 'test/slug.test.mjs': SLUG_TEST }).dir;
+  const sha = (ref) => execFileSync('git', ['rev-parse', ref], { cwd: repo, encoding: 'utf8' }).trim();
+  const suite = path.join(repo, '.github/factory/benchmarks/slugs');
+  mkdirSync(path.join(suite, 'tasks'), { recursive: true });
+  writeFileSync(path.join(suite, 'suite.yml'), 'name: Slugs\nconfigurations:\n  - name: fixes\n    model: good\n  - name: idles\n    model: bad\ntasks: [accents]\n');
+  writeFileSync(path.join(suite, 'tasks/accents.yml'), `title: slugify drops accents\nprompt: |\n  Expected: creme-brulee.\nstartingRef: ${sha('main')}\ncheck:\n  ref: ${sha('fix')}\n  paths: [test/slug.test.mjs]\n  command: node --test test/slug.test.mjs\n`);
+  // A claude that fixes the code under the model `good`, and does nothing under any other.
+  const bin = mkdtempSync(path.join(os.tmpdir(), 'bench-bin-'));
+  const fixed = path.join(bin, 'slug.mjs');
+  writeFileSync(fixed, SLUG_NEW);
+  writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env node
+const fs = require('fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify(args) + '\\n');
+if (args[args.indexOf('--model') + 1] === 'good') fs.copyFileSync(${JSON.stringify(fixed)}, 'slug.mjs');
+console.log(JSON.stringify(${JSON.stringify(RESULT)}));
+`);
+  chmodSync(path.join(bin, 'claude'), 0o755);
+  const out = mkdtempSync(path.join(os.tmpdir(), 'bench-out-'));
+  // Without NODE_TEST_CONTEXT, the held-back `node --test` reports for itself instead of to this runner.
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const r = spawnSync('bash', [BENCH, suite, '--out', out], { cwd: repo, encoding: 'utf8', env: { ...env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(r.status, 0, r.stderr);
+  const results = JSON.parse(readFileSync(path.join(out, 'results.json'), 'utf8'));
+  assert.deepEqual(results.runs.map((x) => [x.configuration, x.task, x.solved]), [['fixes', 'accents', true], ['idles', 'accents', false]]);
+  assert.deepEqual(results.configurations.map((c) => [c.name, c.solved, c.runs]), [['fixes', 1, 1], ['idles', 0, 1]]);
+  assert.match(r.stdout, /\| fixes \| 1\/1 \|/);
+  const call = JSON.parse(readFileSync(path.join(bin, 'calls.jsonl'), 'utf8').split('\n')[0]);
+  assert.match(call[call.indexOf('-p') + 1], /> Expected: creme-brulee\./);
+  assert.ok(call.includes('Bash(git push*)'), 'a bench run may not push');
+  assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).trim().split('\n').length, 1, 'worktrees removed');
+});
+
+test('factory-bench refuses a task that pins no full commit', () => {
+  const repo = branch({ 'slug.mjs': SLUG_OLD }, { 'slug.mjs': SLUG_NEW }).dir;
+  const suite = path.join(repo, 'bench');
+  mkdirSync(path.join(suite, 'tasks'), { recursive: true });
+  writeFileSync(path.join(suite, 'suite.yml'), 'name: Slugs\nconfigurations:\n  - name: a\ntasks: [t]\n');
+  writeFileSync(path.join(suite, 'tasks/t.yml'), 'title: t\nprompt: p\nstartingRef: main\ncheck:\n  ref: fix\n  paths: [x]\n  command: "true"\n');
+  const r = spawnSync('bash', [BENCH, suite], { cwd: repo, encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /t\.yml: startingRef must be a full commit/);
 });
 
 // ── surfaces ─────────────────────────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory.schema.json",
+  "title": "The software factory",
+  "description": "plugins/factory/factory.yml: the defaults of every run, what each stage may do, the gates, the scorers and the review agents.",
+  "type": "object",
+  "required": ["defaults", "stages", "gates", "scorers", "reviewAgents"],
+  "additionalProperties": false,
+  "properties": {
+    "defaults": {
+      "description": "A run's environment overrides each one (FACTORY_MODEL, FACTORY_BUDGET_USD, ...).",
+      "type": "object",
+      "required": ["model", "budgetUsd", "maxWaiting", "qaRounds", "refusalRepeats"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "$ref": "#/$defs/model" },
+        "budgetUsd": { "description": "The most one run may spend, in dollars.", "type": "number", "exclusiveMinimum": 0 },
+        "maxWaiting": { "description": "Ready pull requests waiting for a person before an issue run starts nothing.", "type": "integer", "minimum": 1 },
+        "qaRounds": { "description": "Failed QA rounds in a row before a person has to look.", "type": "integer", "minimum": 1 },
+        "refusalRepeats": { "description": "The same refusal this many times is a loop.", "type": "integer", "minimum": 2 }
+      }
+    },
+    "stages": {
+      "description": "Each stage run.sh runs: its prompt, tools, permission mode and deny rules.",
+      "type": "object",
+      "required": ["issue", "review", "respond", "update", "comment", "qa"],
+      "additionalProperties": false,
+      "patternProperties": { "^[a-z]+$": { "$ref": "#/$defs/stage" } }
+    },
+    "gates": {
+      "description": "Where an issue's work waits for a person's sign-off before it is built.",
+      "type": "object",
+      "patternProperties": { "^[a-z][a-z0-9_]*$": { "$ref": "#/$defs/gate" } },
+      "additionalProperties": false
+    },
+    "scorers": {
+      "description": "Grade a finished run: a judge with no tools names one of the labels.",
+      "type": "object",
+      "patternProperties": { "^[a-z][a-z0-9_]*$": { "$ref": "#/$defs/scorer" } },
+      "additionalProperties": false
+    },
+    "reviewAgents": {
+      "description": "The review stage's subagents: always these, and each surface's agent when the change touches its paths.",
+      "type": "object",
+      "required": ["always", "surfaces"],
+      "additionalProperties": false,
+      "properties": {
+        "always": { "type": "array", "items": { "$ref": "#/$defs/name" }, "minItems": 1 },
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["agent", "paths"],
+            "additionalProperties": false,
+            "properties": { "agent": { "$ref": "#/$defs/name" }, "paths": { "$ref": "#/$defs/globs" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "model": { "description": "A Claude model alias or id.", "type": "string", "pattern": "^[a-z][a-z0-9.-]*$" },
+    "text": { "type": "string", "minLength": 1 },
+    "globs": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
+    "rule": { "description": "A Claude Code permission rule, such as Bash(git push*).", "type": "string", "pattern": "^[A-Za-z]+(\\(.+\\))?$" },
+    "stage": {
+      "type": "object",
+      "required": ["does", "prompt", "tools", "mode", "never"],
+      "additionalProperties": false,
+      "properties": {
+        "does": { "$ref": "#/$defs/text" },
+        "prompt": { "description": "The stage's prompt, beside this file.", "type": "string", "pattern": "^stages/[a-z]+\\.md$" },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent"] }
+        },
+        "mode": { "enum": ["default", "acceptEdits"] },
+        "never": { "description": "Deny rules: the stage may not run these.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rule" } }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["when", "paths", "prompt", "outputs"],
+      "additionalProperties": false,
+      "properties": {
+        "when": { "$ref": "#/$defs/text" },
+        "paths": { "$ref": "#/$defs/globs" },
+        "prompt": { "$ref": "#/$defs/text" },
+        "outputs": { "$ref": "#/$defs/text" }
+      }
+    },
+    "scorer": {
+      "type": "object",
+      "required": ["stages", "rubric", "model", "budgetUsd", "samplingRate", "passingScore", "labels"],
+      "additionalProperties": false,
+      "properties": {
+        "stages": { "type": "array", "minItems": 1, "items": { "enum": ["issue", "review", "respond", "update", "comment", "qa"] } },
+        "rubric": { "type": "string", "pattern": "^scorers/[a-z0-9-]+\\.md$" },
+        "model": { "$ref": "#/$defs/model" },
+        "budgetUsd": { "type": "number", "exclusiveMinimum": 0 },
+        "samplingRate": { "description": "The percent of runs scored.", "type": "integer", "minimum": 0, "maximum": 100 },
+        "passingScore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "labels": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["value", "score", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "value": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+              "score": { "type": "number", "minimum": 0, "maximum": 1 },
+              "description": { "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

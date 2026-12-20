@@ -23,6 +23,7 @@ esac
 # factory.yml is read through yq: a run without it would lose its tools, its limits, its gates and its review agents.
 yq --version > /dev/null 2>&1 || { echo "run.sh needs yq to read the factory's settings: brew install yq (macOS); GitHub's hosted runners have it." >&2; exit 1; }
 config="$here/factory.yml"
+node "$here/lib/config.mjs" check || exit 1
 # A value of factory.yml; a missing one stops the run. $stage is one of the names above, so it is safe in a yq
 # expression.
 declared() { local v; v=$(yq -r "$1" "$config") && [ -n "$v" ] && [ "$v" != null ] || { echo "run.sh: factory.yml has no $1." >&2; return 1; }; echo "$v"; }
@@ -66,8 +67,10 @@ prompt=$(<"$here/$prompt_file")
 prompt=${prompt//\{\{number\}\}/$number}
 quoted='((.body // "") | gsub("\r"; "") | split("\n") | map(if . == "" then ">" else "> " + . end) | join("\n"))'
 if [ "$stage" = issue ]; then
-  quote=$(gh issue view "$number" --json number,title,body,author | jq -r '
-    "Issue #\(.number), opened by `\(.author.login)`:\n\n> **\(.title)**\n>\n" + '"$quoted")
+  # factory-bench hands the issue as a file: its runs see no GitHub.
+  if [ -n "${FACTORY_ISSUE_FILE:-}" ]; then issue_json=$(cat "$FACTORY_ISSUE_FILE"); else issue_json=$(gh issue view "$number" --json number,title,body,author); fi
+  quote=$(jq -r '
+    "Issue #\(.number), opened by `\(.author.login)`:\n\n> **\(.title)**\n>\n" + '"$quoted" <<< "$issue_json")
   prompt="$prompt"$'\n\n'"$quote"
 fi
 if [ "$stage" = comment ]; then
@@ -139,6 +142,8 @@ while IFS= read -r t; do tools+=("$t"); done < <(yq -r ".stages.$stage.tools[]" 
 while IFS= read -r t; do never+=("$t"); done < <(yq -r ".stages.$stage.never[]" "$config")
 mode=$(declared ".stages.$stage.mode")
 [ "${#tools[@]}" -gt 0 ] && [ "${#never[@]}" -gt 0 ] || { echo "run.sh: factory.yml gives the $stage stage no tools or no deny rules." >&2; exit 1; }
+# A benchmark's run (FACTORY_ISSUE_FILE) works in a scratch checkout of the repository: nothing it does may leave it.
+if [ -n "${FACTORY_ISSUE_FILE:-}" ]; then never+=('Bash(git push*)'); fi
 
 # The merge of the base is started here, not by the model: its commands run in a sandbox that may not write some
 # files a merge touches (a workflow file the base changed, for one), and git stops at the first of them.
@@ -213,6 +218,8 @@ fi
 # The factory's own commands (factory-wait-ci) are the run's to call.
 export PATH="$here/bin:$PATH"
 
+# Where the run started, for the diff a scorer reads.
+start=$(git rev-parse -q --verify HEAD 2> /dev/null || true)
 status=0
 claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" \
   --disallowedTools "${never[@]}" --max-budget-usd "$budget" --output-format stream-json --verbose < /dev/null > "$transcript" || status=$?
@@ -251,6 +258,15 @@ loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c |
   echo "### Run"
   jq -r 'select(.turns != null) | "turns=\(.turns) cost=$\(.cost_usd) duration=\(.duration_s)s"' <<< "$stats"
 } > "$summary"
+# factory.yml's scorers grade the run (score.sh) in a workflow, or with FACTORY_SCORE=1: each judge is a paid call.
+scores='[]'
+if [ "${FACTORY_SCORE:-${GITHUB_RUN_ID:+1}}" = 1 ]; then
+  if [ -n "$start" ]; then git diff "$start" HEAD > "$out/$stage-$number.diff" 2> /dev/null || true; else : > "$out/$stage-$number.diff"; fi
+  scores=$("$here/score.sh" "$stage" "$summary" "$out/$stage-$number.diff") || scores='[]'
+  if [ "$scores" != '[]' ]; then
+    { echo; echo "### Score"; jq -r '.[] | "- \(.scorer): \(.label // "no label") (\(.score // "-")) · \(if .passed == true then "passed" elif .passed == false then "below passing" else "unknown" end)"' <<< "$scores"; } >> "$summary"
+  fi
+fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
 cat "$summary"
 
@@ -320,11 +336,11 @@ fi
 # The run's record, beside its summary: what measuring the factory over many runs reads.
 jq -n --arg stage "$stage" --argjson number "$number" --argjson status "$status" --argjson stats "$stats" \
   --arg model "$model" --arg kit "$(git -C "$here" rev-parse HEAD 2> /dev/null)" \
-  --arg verdict "${verdict:-}" --arg proof "${proof:-}" --arg scope "${scope:-}" --arg refusals "$refusals" \
+  --arg verdict "${verdict:-}" --arg proof "${proof:-}" --arg scope "${scope:-}" --arg refusals "$refusals" --argjson scores "$scores" \
   '{stage: $stage, number: $number, status: $status, model: $model, kit_ref: (if $kit == "" then null else $kit end)}
    + $stats
    + {verdict: (if $verdict == "" then null else $verdict end), proof: (if $proof == "" then null else $proof end),
-      scope: (if $scope == "" then null else $scope end),
+      scope: (if $scope == "" then null else $scope end), scores: $scores,
       refusals: ($refusals | split("\n") | map(select(. != "")) | group_by(.) | map({n: length, text: .[0]}) | sort_by(-.n))}' \
   > "$out/$stage-$number.json" || echo "run.sh: the run's record could not be written." >&2
 
