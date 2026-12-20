@@ -41,6 +41,7 @@ const fs = require('fs');
 const judging = (process.argv[process.argv.indexOf('-p') + 1] ?? '').startsWith('You score');
 if (judging) {
   fs.writeFileSync(${JSON.stringify(path.join(dir, 'judge-args.json'))}, JSON.stringify(process.argv.slice(2)));
+  fs.writeFileSync(${JSON.stringify(path.join(dir, 'judge-cwd'))}, process.cwd());
   console.log(JSON.stringify(${JSON.stringify(judge ?? RESULT)}));
   process.exit(0);
 }
@@ -178,6 +179,13 @@ test('a stage that changes code may edit; the review stage may not, and neither 
   // Agent starts the review subagents factory.yml's reviewAgents pick; they read, like the stage itself.
   assert.deepEqual(l.flag('--allowedTools'), ['Bash', 'Read', 'Glob', 'Grep', 'Agent']);
   assert.deepEqual(l.flag('--permission-mode'), ['default']);
+});
+
+test('a stage uses only the MCP servers the factory gives it, not the ones of the machine it runs on', () => {
+  // A person's Mac has its own servers and connectors; a stage that loaded them would cost more and could use them.
+  const l = lab();
+  assert.equal(l.run(RUN, ['issue', '12']).status, 0);
+  assert.ok(JSON.parse(readFileSync(path.join(l.dir, 'claude-args.json'), 'utf8')).includes('--strict-mcp-config'));
 });
 
 // A review is the event that starts the respond stage: a stage that answered with a review of its own would start
@@ -1202,26 +1210,31 @@ test('every scorer grades stages that exist, with a rubric beside factory.yml', 
 // ── scorers ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // factory.yml's scorers grade a finished run with a judge that has no tools: its last line names one of the
 // scorer's labels, and the label's score goes into the run's record and summary for factory-report to sum.
-const judged = (result) => ({ ...RESULT, result });
+const judged = (result) => ({ ...RESULT, result, total_cost_usd: 0.031 });
 
 test('a scored run asks a judge with no tools, and records the label it chose with its score', () => {
   const l = lab({ judge: judged('Tests ran red, then green.\n\nSCORE: approve') });
   assert.equal(l.run(RUN, ['issue', '12'], { FACTORY_SCORE: '1' }).status, 0);
   const judge = JSON.parse(readFileSync(path.join(l.dir, 'judge-args.json'), 'utf8'));
   assert.deepEqual(judge.slice(judge.indexOf('--tools') + 1, judge.indexOf('--tools') + 2), ['']);
+  // Without these a judge on a person's Mac carries every MCP server, skill and CLAUDE.md there: 600k tokens, $2.
+  for (const flag of ['--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence']) assert.ok(judge.includes(flag), flag);
+  assert.equal(judge[judge.indexOf('--setting-sources') + 1], 'project');
+  assert.match(judge[judge.indexOf('--system-prompt') + 1], /^You score runs of a software factory/);
+  assert.equal(readFileSync(path.join(l.dir, 'judge-cwd'), 'utf8').startsWith(path.join(l.dir, 'work')), false, 'the judge runs outside the checkout');
   const prompt = judge[judge.indexOf('-p') + 1];
   assert.match(prompt, /^You score one run of the factory's `issue` stage/);
   assert.match(prompt, /`insufficient_evidence` \(0\.5\)/);
   assert.match(prompt, /## Factory: issue #12/);
   const r = record(l, 'issue', 12);
-  assert.deepEqual(r.scores, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true }]);
-  assert.match(readFileSync(path.join(l.dir, 'out', 'issue-12.md'), 'utf8'), /### Score\n- implementation: approve \(1(\.0)?\) · passed/);
+  assert.deepEqual(r.scores, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true, cost_usd: 0.031, why: 'Tests ran red, then green.' }]);
+  assert.match(readFileSync(path.join(l.dir, 'out', 'issue-12.md'), 'utf8'), /### Score\n- implementation: approve \(1(\.0)?\) · passed\n  Tests ran red, then green\./);
 });
 
 test('a judge whose last line names no label of the scorer scores nothing, and a run outside a workflow is not scored', () => {
   const l = lab({ judge: judged('Looks fine to me.\n\nSCORE: great') });
   assert.equal(l.run(RUN, ['issue', '12'], { FACTORY_SCORE: '1' }).status, 0);
-  assert.deepEqual(record(l, 'issue', 12).scores, [{ scorer: 'implementation', label: null, score: null, passed: null }]);
+  assert.deepEqual(record(l, 'issue', 12).scores, [{ scorer: 'implementation', label: null, score: null, passed: null, cost_usd: 0.031, why: 'Looks fine to me.' }]);
   const local = lab();
   assert.equal(local.run(RUN, ['issue', '12']).status, 0);
   assert.ok(!existsSync(path.join(local.dir, 'judge-args.json')));
@@ -1231,11 +1244,15 @@ test('a judge whose last line names no label of the scorer scores nothing, and a
 test('factory-report averages each scorer over the runs it scored, apart from the runs whose judge chose no label', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'scores-'));
   const runOf = (n, scores) => writeFileSync(path.join(dir, `issue-${n}.json`), JSON.stringify({ stage: 'issue', number: n, status: 0, cost_usd: 0.1, turns: 3, scores }));
-  runOf(1, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true }]);
-  runOf(2, [{ scorer: 'implementation', label: 'block', score: 0, passed: false }]);
-  runOf(3, [{ scorer: 'implementation', label: null, score: null, passed: null }]);
+  runOf(1, [{ scorer: 'implementation', label: 'approve', score: 1, passed: true, cost_usd: 0.03 }]);
+  runOf(2, [{ scorer: 'implementation', label: 'block', score: 0, passed: false, cost_usd: 0.02 }]);
+  runOf(3, [{ scorer: 'implementation', label: null, score: null, passed: null, cost_usd: null }]);
   const report = JSON.parse(execFileSync('node', [path.join(KIT, 'plugins/factory/lib/factory-report.mjs'), '--json', dir], { encoding: 'utf8' }));
-  assert.deepEqual(report.scores, { implementation: { runs: 3, scored: 2, mean: 0.5, passed: 1, labels: { approve: 1, block: 1 } } });
+  // What the judges cost is apart from the runs' own cost, and an unknown one is counted, never taken as zero.
+  assert.deepEqual(report.scores, { implementation: { runs: 3, scored: 2, mean: 0.5, passed: 1, labels: { approve: 1, block: 1 }, cost_usd: 0.05, cost_unknown: 1 } });
+  assert.equal(report.stages.issue.cost_usd, 0.3);
+  const text = execFileSync('node', [path.join(KIT, 'plugins/factory/lib/factory-report.mjs'), dir], { encoding: 'utf8' });
+  assert.match(text, /Score implementation: mean 0\.5 over 2 of 3 runs, 1 passed \(approve 1, block 1\), judges \$0\.05 \(1 unknown\)\./);
 });
 
 // ── benchmarks ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1274,6 +1291,8 @@ console.log(JSON.stringify(${JSON.stringify(RESULT)}));
   const call = JSON.parse(readFileSync(path.join(bin, 'calls.jsonl'), 'utf8').split('\n')[0]);
   assert.match(call[call.indexOf('-p') + 1], /> Expected: creme-brulee\./);
   assert.ok(call.includes('Bash(git push*)'), 'a bench run may not push');
+  // It is told why: a run that tried to open its pull request would spend its budget on a GitHub that isn't there.
+  assert.match(call[call.indexOf('-p') + 1], /This run is a benchmark: there is no GitHub\. Make the change and its test in this checkout, run the tests, and stop: no pull request, no comment, no push\./);
   assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).trim().split('\n').length, 1, 'worktrees removed');
 });
 

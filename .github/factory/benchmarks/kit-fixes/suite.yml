@@ -1,0 +1,13 @@
+# The kit's own fixes, replayed: which model solves them, and at what cost. Run from this repository's root:
+#   plugins/factory/bin/factory-bench .github/factory/benchmarks/kit-fixes
+# Each task's issue states what its held-back test observes, as a good issue would: the run is judged on the
+# behaviour, not on guessing a format.
+name: Kit fixes, Sonnet or Opus
+configurations:
+  - name: sonnet
+    model: sonnet
+    budgetUsd: 2
+  - name: opus
+    model: opus
+    budgetUsd: 2
+tasks: [review-only-posts-reviews, english-trigger-phrases]

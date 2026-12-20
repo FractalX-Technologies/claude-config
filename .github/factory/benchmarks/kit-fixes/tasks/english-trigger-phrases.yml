@@ -1,0 +1,12 @@
+title: Two skills still trigger on Spanish words
+prompt: |
+  Everything in the kit is English, and test/content.test.mjs checks it. The descriptions of the flow-dev-database
+  and flow-lab skills still quote the Spanish verbs a person types to turn things off, on, and switch them on, and
+  the content test does not know those three words, so it stays green.
+
+  Expected: both descriptions use English trigger phrases only, and the content test fails on those three verbs.
+startingRef: 51ee772ff5282b66901853a848bc49a4b0adfe55
+check:
+  ref: 4040f43f5eed0d42fbfb57c3b019d7d94834e130
+  paths: [test/content.test.mjs]
+  command: node --test test/content.test.mjs

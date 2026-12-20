@@ -1,0 +1,13 @@
+title: Only the review stage may post a pull request review
+prompt: |
+  A review is the event that starts the factory's respond stage, so a stage other than review that posts a review
+  starts respond again, without end. And the review stage only reads: it should never commit or push.
+
+  Expected, in the deny rules plugins/factory/run.sh passes to claude (--disallowedTools):
+  - the issue and respond stages: exactly `Bash(gh pr review*)`
+  - the review stage: exactly `Bash(git commit*)` and `Bash(git push*)`, in that order
+startingRef: 318ada121acbdcee3b063e563b6f6c6f88d7891a
+check:
+  ref: c5cbb4872745a0fc1dbe4ca30362cf8f55736493
+  paths: [test/factory.test.mjs]
+  command: node --test --test-name-pattern='only the review stage may post a review' test/factory.test.mjs

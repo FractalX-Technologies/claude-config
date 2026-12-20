@@ -56,7 +56,10 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
   tools the scorer's rubric (`scorers/<name>.md`), the run's summary and its diff, and the judge's last line
   `SCORE: <label>` names one of its labels: `approve` (1), `insufficient_evidence` (0.5, the change looks right but
   the run does not show its test red then green), `block` (0). The label, its score and whether it reached
-  `passingScore` go into the record and the summary; a judge that names no label scores `null`, never a pass. Runs
+  `passingScore` go into the record and the summary, with the judge's reasons and its cost (apart from the run's
+  own; `factory-report` sums both); a judge that names no label scores `null`, never a pass. The judge runs
+  isolated: no MCP servers, skills or CLAUDE.md of the machine, which on a person's Mac are 600k tokens (about $2 a
+  call) instead of under 1k. Runs
   are scored in a workflow, or locally with `FACTORY_SCORE=1`; each judge is a paid call, capped by the scorer's
   `budgetUsd`, and `samplingRate` scores only that percent of runs. A score informs; it blocks nothing. The workflow keeps it for 90
   days, as an artifact of every run; the transcript stays opt-in (`keep-transcript`).
@@ -93,10 +96,13 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
     command: node --test test/slug.test.mjs
   ```
 
-  Each run works in a scratch worktree of the commit, with a `gh` that refuses everything and no `git push`, so it
-  reaches no one; the worktree is removed afterwards. The held-back tests, from the commit that solved the task,
+  Each run works in a scratch worktree of the commit, with a `gh` that refuses everything and no `git push`, and is
+  told it is a benchmark, so it reaches no one and spends nothing on GitHub; the worktree is removed afterwards. The held-back tests, from the commit that solved the task,
   decide whether the run solved it too. Every run is a paid session: a suite of 5 tasks, 2 configurations and 3 runs
-  is 30 of them. Results go to `results.json` in `--out`.
+  is 30 of them. Results go to `results.json` in `--out`. A run uses the profile of the machine it runs on (its
+  hooks too), not the factory's: a task that edits a file the local hooks guard cannot be solved locally. A task's
+  issue states what its held-back test observes; a test that pins how the fix was written (the exact `gh` calls a
+  fake answers) is not a fair task. The kit's own suite is `.github/factory/benchmarks/kit-fixes`.
 - `factory-wait-ci <number>` is on the run's `PATH`: it waits for a pull request's checks, the factory's own runs
   aside, since the run that waits is one of them.
 - `factory-reply [--resolve] <number> <comment id> <reply>` is on it too: it answers a comment on a line in its own

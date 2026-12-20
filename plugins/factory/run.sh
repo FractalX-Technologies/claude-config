@@ -143,7 +143,10 @@ while IFS= read -r t; do never+=("$t"); done < <(yq -r ".stages.$stage.never[]" 
 mode=$(declared ".stages.$stage.mode")
 [ "${#tools[@]}" -gt 0 ] && [ "${#never[@]}" -gt 0 ] || { echo "run.sh: factory.yml gives the $stage stage no tools or no deny rules." >&2; exit 1; }
 # A benchmark's run (FACTORY_ISSUE_FILE) works in a scratch checkout of the repository: nothing it does may leave it.
-if [ -n "${FACTORY_ISSUE_FILE:-}" ]; then never+=('Bash(git push*)'); fi
+if [ -n "${FACTORY_ISSUE_FILE:-}" ]; then
+  never+=('Bash(git push*)')
+  prompt="$prompt"$'\n\n'"This run is a benchmark: there is no GitHub. Make the change and its test in this checkout, run the tests, and stop: no pull request, no comment, no push."
+fi
 
 # The merge of the base is started here, not by the model: its commands run in a sandbox that may not write some
 # files a merge touches (a workflow file the base changed, for one), and git stops at the first of them.
@@ -221,7 +224,8 @@ export PATH="$here/bin:$PATH"
 # Where the run started, for the diff a scorer reads.
 start=$(git rev-parse -q --verify HEAD 2> /dev/null || true)
 status=0
-claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" \
+# --strict-mcp-config: only the factory's own MCP servers (it has none), never those of the machine the run is on.
+claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" --strict-mcp-config \
   --disallowedTools "${never[@]}" --max-budget-usd "$budget" --output-format stream-json --verbose < /dev/null > "$transcript" || status=$?
 
 # A transcript cut short holds lines that are not JSON: read what parses, so a failed run still gets its summary.
@@ -264,7 +268,7 @@ if [ "${FACTORY_SCORE:-${GITHUB_RUN_ID:+1}}" = 1 ]; then
   if [ -n "$start" ]; then git diff "$start" HEAD > "$out/$stage-$number.diff" 2> /dev/null || true; else : > "$out/$stage-$number.diff"; fi
   scores=$("$here/score.sh" "$stage" "$summary" "$out/$stage-$number.diff") || scores='[]'
   if [ "$scores" != '[]' ]; then
-    { echo; echo "### Score"; jq -r '.[] | "- \(.scorer): \(.label // "no label") (\(.score // "-")) · \(if .passed == true then "passed" elif .passed == false then "below passing" else "unknown" end)"' <<< "$scores"; } >> "$summary"
+    { echo; echo "### Score"; jq -r '.[] | "- \(.scorer): \(.label // "no label") (\(.score // "-")) · \(if .passed == true then "passed" elif .passed == false then "below passing" else "unknown" end)" + (if .why then "\n" + (.why | split("\n") | map("  " + .) | join("\n")) else "" end)' <<< "$scores"; } >> "$summary"
   fi
 fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi

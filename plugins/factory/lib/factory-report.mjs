@@ -69,8 +69,10 @@ const qa = {
 // Each scorer's mean over the runs its judge labelled; a run with no label is counted, never scored as zero.
 const scores = {};
 for (const s of records.flatMap((r) => r.scores ?? [])) {
-  const t = (scores[s.scorer] ??= { runs: 0, scored: 0, mean: null, passed: 0, labels: {}, sum: 0 });
+  const t = (scores[s.scorer] ??= { runs: 0, scored: 0, mean: null, passed: 0, labels: {}, cost_usd: 0, cost_unknown: 0, sum: 0 });
   t.runs += 1;
+  if (typeof s.cost_usd === 'number') t.cost_usd += s.cost_usd;
+  else t.cost_unknown += 1;
   if (typeof s.score !== 'number') continue;
   t.scored += 1;
   t.sum += s.score;
@@ -79,6 +81,7 @@ for (const s of records.flatMap((r) => r.scores ?? [])) {
 }
 for (const t of Object.values(scores)) {
   t.mean = t.scored ? Math.round((t.sum / t.scored) * 100) / 100 : null;
+  t.cost_usd = Math.round(t.cost_usd * 100) / 100;
   delete t.sum;
 }
 
@@ -97,7 +100,8 @@ out.push('', `QA: ${qa.pass} pass, ${qa.fail} fail. Proofs: ${proofLine}.`,
   `Scope: ${qa.over_limit} over the line limit, ${qa.tests_changed} changed an existing test.`);
 for (const [name, t] of Object.entries(scores)) {
   const labels = Object.entries(t.labels).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
-  out.push(`Score ${name}: mean ${t.mean ?? '-'} over ${t.scored} of ${t.runs} runs, ${t.passed} passed (${labels}).`);
+  const unknown = t.cost_unknown ? ` (${t.cost_unknown} unknown)` : '';
+  out.push(`Score ${name}: mean ${t.mean ?? '-'} over ${t.scored} of ${t.runs} runs, ${t.passed} passed (${labels}), judges ${money(t.cost_usd)}${unknown}.`);
 }
 out.push('', '## Refusals');
 out.push(...(refusals.length ? refusals.slice(0, 10).map((r) => `- ${r.refusals}× in ${r.runs} runs: ${r.text}`) : ['- none']));
