@@ -791,6 +791,27 @@ test('qa stops for a person after three failures in a row, and a pass starts the
   assert.ok(existsSync(path.join(fresh.dir, 'claude-args.json')), 'two failures since the last pass are not three');
 });
 
+// The stop asks for a person: once one who can push has reviewed the pull request, QA runs again.
+test('a stopped qa runs again after the review of a person who can push, and stops again after three more failures', () => {
+  const at = (minute) => `2026-11-22T10:${minute}:00Z`;
+  const fail = (minute) => ({ author: { login: 'acme-factory' }, body: `Broken.\n\n<!-- factory:qa fail h${minute} -->`, submittedAt: at(minute) });
+  const says = (login, minute) => ({ author: { login }, body: 'The test was wrong, try again.', submittedAt: at(minute) });
+  const stop = (minute) => ({ body: `Stopped.\n\n<!-- factory:qa stopped h${minute} -->`, createdAt: at(minute) });
+  const three = [fail('11'), fail('12'), fail('13')];
+  for (const [what, reviews, comments, runs] of [
+    ['a person looked', [...three, says('ana', '15')], [stop('14')], true],
+    ['a reader is not one who may start a run', [...three, says('mallory', '15')], [stop('14')], false],
+    ['the review came before the stop', [...three, says('ana', '13')], [stop('14')], false],
+    ['two failures since', [...three, says('ana', '15'), fail('16'), fail('17')], [stop('14')], true],
+    ['three failures since', [...three, says('ana', '15'), fail('16'), fail('17'), fail('18')], [stop('14')], false],
+  ]) {
+    const l = lab({ prs: qaPr({ reviews, comments }), result: proved('QA: pass'), permissions: { ana: 'write', mallory: 'read' } });
+    const r = l.run(RUN, ['qa', '18']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(existsSync(path.join(l.dir, 'claude-args.json')), runs, what);
+  }
+});
+
 // ── move-cards.sh ───────────────────────────────────────────────────────────────────────────────────────────────
 // A card follows its issue: In progress while the factory works, Ready for QA once a respond run has answered, Ready
 // for HR once QA passes, back to In progress when QA fails, Blocked when a person has to step in.

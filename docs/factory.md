@@ -214,7 +214,7 @@ from a workflow of its own, which decides the events that start each stage: a co
   `run.sh` posts: a pass is a comment, and the workflow then marks the pull request ready for review with a token made
   after the run (that takes write access to the code, which the qa run's token never has); a failure is a review, so the
   respond stage fixes it and QA runs again. After `defaults.qaRounds` failures in a row it stops and says a
-  person has to look. A person's review of a pull request in `Ready for HR` starts the same respond → QA loop.
+  person has to look; a review (comment or request changes) from someone who can push starts it, and the count, again. A person's review of a pull request in `Ready for HR` starts the same respond → QA loop.
 - **Asking for a change** is a review on the pull request, of type comment or request changes, with or without
   comments on lines: the respond stage checks each request, then changes the branch or answers with the evidence.
   A plain comment starts nothing, and neither does a review on a pull request that conflicts with the default

@@ -161,15 +161,31 @@ if [ "$stage" = update ]; then
 fi
 
 # A failed QA is a review, which starts the respond stage, whose end starts QA again: after FACTORY_QA_ROUNDS
-# failures since the last pass the fixes are not converging, and a person has to look.
+# failures since the last pass the fixes are not converging, and a person has to look: once one who may start a run has
+# reviewed the pull request after that stop, the count starts again.
 if [ "$stage" = qa ]; then
   pr=$(gh pr view "$number" --json headRefOid,reviews,comments)
   head=$(jq -r '.headRefOid' <<< "$pr")
-  failed=$(jq '[(.reviews[] | select(.body | contains("<!-- factory:qa fail")) | {at: .submittedAt, qa: "fail"}),
-      (.comments[] | select(.body | contains("<!-- factory:qa pass")) | {at: .createdAt, qa: "pass"})]
-    | sort_by(.at) | map(.qa) | reverse | (index("pass") // length)' <<< "$pr")
+  people='[]'
+  while IFS= read -r who; do
+    [ -n "$who" ] || continue
+    if [ "$(GH_REPO="${GH_REPO:-}" "$here/may-start.sh" "$who" "${FACTORY_APP_SLUG:-}" 2> /dev/null)" = true ]; then
+      people=$(jq -c --arg who "$who" '. + [$who]' <<< "$people")
+    fi
+  done <<< "$(jq -r '([.comments[] | select(.body | contains("<!-- factory:qa stopped")) | .createdAt] | min) as $stop
+    | [.reviews[] | select($stop != null and .submittedAt > $stop) | .author.login // empty] | unique[]' <<< "$pr")"
+  failed=$(jq --argjson people "$people" '[(.reviews[] | (.author.login // "") as $who
+        | if (.body | contains("<!-- factory:qa fail")) then {at: .submittedAt, qa: "fail"}
+          elif ($people | index($who)) then {at: .submittedAt, qa: "person"} else empty end),
+      (.comments[] | if (.body | contains("<!-- factory:qa pass")) then {at: .createdAt, qa: "pass"}
+        elif (.body | contains("<!-- factory:qa stopped")) then {at: .createdAt, qa: "stopped"} else empty end)]
+    | sort_by(.at) | reduce .[].qa as $qa ({failed: 0, stopped: false};
+        if $qa == "fail" then .failed += 1
+        elif $qa == "stopped" then .stopped = true
+        elif $qa == "pass" or .stopped then {failed: 0, stopped: false}
+        else . end) | .failed' <<< "$pr")
   if [ "$failed" -ge "$qa_rounds" ]; then
-    printf 'QA failed %s times in a row on this pull request, and the fixes did not make it pass: a person has to look before it runs again.\n\n<!-- factory:qa stopped %s -->\n' \
+    printf 'QA failed %s times in a row on this pull request, and the fixes did not make it pass: a person has to look before it runs again. It runs again after a review (a comment or a request for changes) from someone who can push to the repository.\n\n<!-- factory:qa stopped %s -->\n' \
       "$failed" "$head" > "$out/$stage-$number.comment.md"
     echo stopped > "$out/qa-$number.verdict"
     gh pr comment "$number" --body-file "$out/$stage-$number.comment.md" > /dev/null
