@@ -227,7 +227,10 @@ start=$(git rev-parse -q --verify HEAD 2> /dev/null || true)
 if { [ "$stage" = issue ] || [ "$stage" = respond ]; } && [ -n "$start" ]; then export FACTORY_BASE=$start; fi
 status=0
 # --strict-mcp-config: only the factory's own MCP servers (it has none), never those of the machine the run is on.
-claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" --strict-mcp-config \
+# The job's own files are kept from the model: a test runner that finds the summary writes to it, and the sandbox has it
+# read only, so the suite fails.
+env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH \
+  claude -p "$prompt" --model "$model" --permission-mode "$mode" --allowedTools "${tools[@]}" --strict-mcp-config \
   --disallowedTools "${never[@]}" --max-budget-usd "$budget" --output-format stream-json --verbose < /dev/null > "$transcript" || status=$?
 
 # A transcript cut short holds lines that are not JSON: read what parses, so a failed run still gets its summary.
@@ -264,11 +267,12 @@ loops=$(printf '%s\n' "$refusals" | sed '/^$/d' | cut -c1-120 | sort | uniq -c |
   echo "### Run"
   jq -r 'select(.turns != null) | "turns=\(.turns) cost=$\(if .cost_usd == null then "?" else (.cost_usd * 10000 | round / 10000) end) duration=\(.duration_s)s"' <<< "$stats"
 } > "$summary"
-# factory-prove's last line, read from what the tool returned to the model, never from the model's own text.
+# factory-prove's last line, read from what the tool returned to the model, never from the model's own text. It counts
+# where a command starts, past a timeout or a change to its environment, not where it is only mentioned.
 proof_of_run() {
   jq -R -s -r '[split("\n")[] | fromjson?] as $all
     | [$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
-       | select((.input.command // "") | test("(^|[;&|(]\\s*)factory-prove\\b")) | .id] as $ids
+       | select((.input.command // "") | test("(^|[;&|(\n])\\s*(timeout\\s+\\S+\\s+)?(env\\s+)?((-u\\s+\\w+|\\w+=\\S*)\\s+)*factory-prove\\b")) | .id] as $ids
     | [$all[] | select(.type == "user") | .message.content[]? | select(.type == "tool_result")
        | select(.tool_use_id as $id | $ids | index($id))
        | (.content | if type == "array" then map(.text? // "") | join("\n") else tostring end)

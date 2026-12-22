@@ -676,6 +676,17 @@ test('an issue run proves its test against where it started, and its summary and
   assert.match(readFileSync(path.join(l.dir, 'out/issue-12.md'), 'utf8'), /### Proof\n`FACTORY_PROOF: status=PROVEN/);
 });
 
+// A test runner that finds the job's summary file writes to it, and the model's sandbox makes it read only: the suite
+// then fails for a reason that is not the change's. The job's files are the workflow's to write, never the model's.
+test('the model gets none of the files a job talks to its workflow with, and the run still writes its summary', () => {
+  const l = lab();
+  const files = Object.fromEntries(['GITHUB_STEP_SUMMARY', 'GITHUB_OUTPUT', 'GITHUB_ENV', 'GITHUB_PATH'].map((n) => [n, path.join(l.dir, n)]));
+  assert.equal(l.run(RUN, ['issue', '12'], files).status, 0);
+  const env = readFileSync(path.join(l.dir, 'claude-env'), 'utf8');
+  for (const name of Object.keys(files)) assert.doesNotMatch(env, new RegExp(`^${name}=`, 'm'), name);
+  assert.match(readFileSync(files.GITHUB_STEP_SUMMARY, 'utf8'), /## Factory: issue #12/);
+});
+
 test('a respond run that did not run factory-prove says its test was not proven', () => {
   const l = lab({ prs: { 12: ['MERGEABLE'] } });
   assert.equal(l.run(RUN, ['respond', '12']).status, 0);
@@ -715,11 +726,20 @@ test('a qa pass stands only on factory-prove\'s own answer, and the proof is pos
   assert.equal(verdict(ok), 'pass');
   assert.match(posted(ok, 'comment.md'), /Proof: `FACTORY_PROOF: status=PROVEN/);
 
+  // However the shell reaches the command: on a line of its own, or with the environment changed for it.
+  for (const command of ['cd app/backend\nfactory-prove -- npm test', 'GITHUB_ACTIONS= CI=1 factory-prove -- npm test',
+    'cd app && env -u GITHUB_ACTIONS CI=1 factory-prove -- npm test', 'timeout 600 factory-prove -- npm test']) {
+    const l = lab({ prs: qaPr(), result: [...ran(command, `ok 1\n${PROVEN}`), qaSays('QA: pass')] });
+    assert.equal(l.run(RUN, ['qa', '18']).status, 0);
+    assert.equal(verdict(l), 'pass', command);
+  }
+
   // No proof run, a proof that failed, and a model that printed the line itself: each is a failed QA, as a review.
   for (const result of [
     [qaSays('All tests pass, I saw the test red.\n\nQA: pass')],
     [...ran('factory-prove -- npm test', 'FACTORY_PROOF: status=NOT_PROVEN reason=red-not-in-test saw="SyntaxError"'), qaSays('QA: pass')],
     [...ran(`echo '${PROVEN}'`, PROVEN), qaSays('QA: pass')],
+    [...ran(`echo '${PROVEN}' # factory-prove`, PROVEN), qaSays('QA: pass')],
   ]) {
     const l = lab({ prs: qaPr(), result });
     assert.equal(l.run(RUN, ['qa', '18']).status, 0);
@@ -912,6 +932,19 @@ test('factory-prove proves a test that fails inside the test without the change,
   assert.match(b.last(r), /^FACTORY_PROOF: status=PROVEN red_exit=1 tests=test\/slug\.test\.mjs /);
   assert.equal(b.git('status', '--porcelain', '--untracked-files=no'), '');
   assert.equal(readFileSync(path.join(b.dir, 'slug.mjs'), 'utf8'), SLUG_NEW);
+});
+
+// A monorepo's tests run from the app's own folder, while git names every changed file from the root.
+test('factory-prove proves a change from a subfolder of the repository, and puts it back', () => {
+  const b = branch({ 'app/api/slug.mjs': SLUG_OLD }, { 'app/api/slug.mjs': SLUG_NEW, 'app/api/new.mjs': 'export {};\n', 'app/api/test/slug.test.mjs': SLUG_TEST });
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const r = spawnSync(PROVE, ['--base', 'main', '--', 'node --test test/*.test.mjs'], { cwd: path.join(b.dir, 'app/api'), encoding: 'utf8', env });
+  assert.match(b.last(r), /^FACTORY_PROOF: status=PROVEN red_exit=1 tests=app\/api\/test\/slug\.test\.mjs /, r.stdout + r.stderr);
+  assert.equal(b.git('status', '--porcelain'), '');
+  assert.equal(readFileSync(path.join(b.dir, 'app/api/slug.mjs'), 'utf8'), SLUG_NEW);
+  // From the root, through a shell of its own: its script is one argument, and stays one.
+  const nested = spawnSync(PROVE, ['--base', 'main', '--', 'bash', '-c', "cd app/api && node --test 'test/slug.test.mjs'"], { cwd: b.dir, encoding: 'utf8', env });
+  assert.match(b.last(nested), /^FACTORY_PROOF: status=PROVEN /, nested.stdout + nested.stderr);
 });
 
 // The gap of a plain "red without the fix": a test that imports what only the change adds is red for any code.

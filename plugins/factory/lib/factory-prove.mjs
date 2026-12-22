@@ -7,7 +7,8 @@
 // Last line: FACTORY_PROOF: status=PROVEN | NOTHING_TO_PROVE | WAIVED | NOT_GREEN | NOT_RED | NOT_PROVEN | MISCONFIGURED
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import { changesSince, git, lines } from './git.mjs';
+import path from 'node:path';
+import { ROOT, changesSince, git, lines } from './git.mjs';
 
 // What a test run prints when the code under test did not build or load, per stack. Such a red is not a proof.
 const LOAD_ERROR = new RegExp([
@@ -32,7 +33,9 @@ while (args.length && args[0] !== '--') {
   else usage();
 }
 args.shift();
-const command = args.join(' ');
+// One argument is a shell line; several are a command and its arguments, each kept whole: `bash -c 'cd app && npm test'`.
+const quoted = (arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);
+const command = args.length === 1 ? args[0] : args.map(quoted).join(' ');
 if (!command || !base) usage();
 
 function usage() {
@@ -76,10 +79,10 @@ const atHead = new Set(lines(git('ls-tree', '-r', '--name-only', 'HEAD', '--', .
 function restore() {
   const kept = code.filter((f) => atHead.has(f));
   if (kept.length) git('checkout', 'HEAD', '--', ...kept);
-  for (const f of code) if (!atHead.has(f) && existsSync(f)) rmSync(f, { force: true });
+  for (const f of code) if (!atHead.has(f) && existsSync(path.join(ROOT, f))) rmSync(path.join(ROOT, f), { force: true });
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { restore(); process.exit(130); });
-const reverted = spawnSync('git', ['apply', '-R', '--binary'], { input: patch, encoding: 'utf8' });
+const reverted = spawnSync('git', ['apply', '-R', '--binary'], { cwd: ROOT, input: patch, encoding: 'utf8' });
 if (reverted.status !== 0) { restore(); verdict('MISCONFIGURED', 'reason=code-could-not-be-put-back'); }
 let red;
 try { red = run('with the code as it was at the base'); } finally { restore(); }
