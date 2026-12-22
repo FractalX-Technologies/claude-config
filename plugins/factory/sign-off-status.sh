@@ -13,18 +13,20 @@ slug=${FACTORY_APP_SLUG:-}
 
 [[ "${1:-}" =~ ^[0-9]+$ ]] || { echo "usage: sign-off-status.sh <pull request>" >&2; exit 64; }
 pr=$1
-view=$(gh pr view "$pr" --json headRefOid,labels,author,reviews) || { echo "sign-off-status: pull request #$pr could not be read." >&2; exit 1; }
+view=$(gh pr view "$pr" --json headRefOid,labels,author) || { echo "sign-off-status: pull request #$pr could not be read." >&2; exit 1; }
 head=$(jq -r '.headRefOid // empty' <<< "$view")
 [[ "$head" =~ ^[0-9a-f]+$ ]] || { echo "sign-off-status: pull request #$pr has no head commit." >&2; exit 1; }
 
-# Each reviewer's last word counts, and only on the commit that would be merged: a comment is not a word.
+# Each reviewer's last word counts, and only on the commit that would be merged: a comment is not a word. Read over REST:
+# GraphQL (`gh pr view --json reviews`) wants a right over the code for a review's commit, and this token has none.
 approved() {
-  local login
+  local login reviews
+  reviews=$(gh api "repos/{owner}/{repo}/pulls/$pr/reviews" --paginate) || { echo "sign-off-status: the reviews of #$pr could not be read." >&2; exit 1; }
   while IFS= read -r login; do
-    [ -n "$login" ] && [ "$login" != "$slug" ] || continue
+    [ -n "$login" ] || continue
     if [ "$("$here/may-start.sh" "$login" "$slug")" = true ]; then return 0; fi
-  done <<< "$(jq -r '[.reviews[]? | select(.state != "COMMENTED" and .state != "PENDING")] | group_by(.author.login)
-    | map(last) | .[] | select(.state == "APPROVED" and .commit.oid == $head) | .author.login' --arg head "$head" <<< "$view")"
+  done <<< "$(jq -rs --arg head "$head" '[add // [] | .[] | select(.user.type == "User" and .state != "COMMENTED" and .state != "PENDING")]
+    | group_by(.user.login) | map(last) | .[] | select(.state == "APPROVED" and .commit_id == $head) | .user.login' <<< "$reviews")"
   return 1
 }
 

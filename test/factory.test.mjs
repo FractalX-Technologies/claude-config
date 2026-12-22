@@ -27,7 +27,7 @@ const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'O
 const ISSUE = { number: 12, title: 'slugify drops accents', author: { login: 'someone' }, body: 'First line.\n\nExpected: `creme-brulee`.' };
 
 // A folder with a `claude` that records its arguments and prints a transcript, and a `gh` that answers from files.
-function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = [], checks = [], permissions = {}, prs = {}, comments = {}, threads = [], issueComments = [], judge = null } = {}) {
+function lab({ issue = ISSUE, result = RESULT, exit = 0, items = [], fields = [], checks = [], permissions = {}, prs = {}, comments = {}, threads = [], issueComments = [], reviews = [], judge = null } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-'));
   mkdirSync(path.join(dir, 'bin'));
   mkdirSync(path.join(dir, 'work'));
@@ -76,6 +76,7 @@ case "$1 $2" in
   "api repos/"*"/reactions" | "api repos/"*"/replies" | "api repos/"*"/statuses/"*) ;;
   "api graphql")
     case "$*" in *resolveReviewThread*) echo '{}' ;; *) cat ${JSON.stringify(path.join(dir, 'threads.json'))} ;; esac ;;
+  "api repos/"*"/pulls/"*"/reviews") cat ${JSON.stringify(path.join(dir, 'reviews.json'))} ;;
   "api repos/"*"/issues/comments/"*) cat ${JSON.stringify(path.join(dir, 'comment'))}-$(basename "$2").json ;;
   "api repos/"*"/issues/"*"/comments") cat ${JSON.stringify(path.join(dir, 'issue-comments.json'))} ;;
   "api repos/"*)
@@ -104,6 +105,8 @@ esac
   }
   // The review threads of a pull request, as GitHub's GraphQL API answers.
   writeFileSync(path.join(dir, 'threads.json'), JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }));
+  // A pull request's reviews, oldest first, as the REST API lists them.
+  writeFileSync(path.join(dir, 'reviews.json'), JSON.stringify(reviews));
   // Comments people wrote, by id.
   for (const [id, comment] of Object.entries(comments)) writeFileSync(path.join(dir, `comment-${id}.json`), JSON.stringify(comment));
   // What the repository says a person may do; a login with no file is one GitHub does not know.
@@ -1265,7 +1268,7 @@ test('a pull request without the label gets a passing status, so a ruleset may r
 // for an approval or none, and a person alone in a repository can't approve their own.
 test('a pull request of the app waits for the approval of its last commit by a person who can push; others do not', () => {
   const app = { login: 'app/acme-factory', is_bot: true };
-  const review = (login, state, oid = 'abc123') => ({ author: { login }, state, commit: { oid } });
+  const review = (login, state, commit_id = 'abc123') => ({ user: { login, type: login.endsWith('[bot]') ? 'Bot' : 'User' }, state, commit_id });
   const cases = [
     ['no review', app, [], 'failure'],
     ['approved', app, [review('ana', 'APPROVED')], 'success'],
@@ -1273,16 +1276,19 @@ test('a pull request of the app waits for the approval of its last commit by a p
     ['approved, then changes asked', app, [review('ana', 'APPROVED'), review('ana', 'CHANGES_REQUESTED')], 'failure'],
     ['approved before the last push', app, [review('ana', 'APPROVED', 'old999')], 'failure'],
     ['approved by a reader', app, [review('mallory', 'APPROVED')], 'failure'],
-    ['the app on its own', app, [review('acme-factory', 'APPROVED')], 'failure'],
+    ['the app on its own', app, [review('acme-factory[bot]', 'APPROVED')], 'failure'],
     ['a person\'s pull request', { login: 'ana' }, [], 'success'],
   ];
   for (const [name, author, reviews, state] of cases) {
-    const l = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [], author, reviews }] }, permissions: { ana: 'admin', mallory: 'read' } });
+    const l = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [], author }] }, reviews, permissions: { ana: 'admin', mallory: 'read' } });
     const r = l.run(SIGN_OFF, ['34'], { FACTORY_APP_SLUG: 'acme-factory', GH_REPO: 'o/r' });
     assert.equal(r.status, 0, `${name}: ${r.stderr}`);
     assert.match(statusPosted(l)[0], new RegExp(`-f state=${state} `), name);
+    // GraphQL reads a review's commit only with a right over the code, which this token has not: the first review on a
+    // pull request then left it with no status at all.
+    assert.doesNotMatch(l.gh().find((line) => line.startsWith('pr view')), /reviews/, name);
   }
-  const labelled = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [{ name: 'factory:sign-off' }], author: app, reviews: [review('ana', 'APPROVED')] }] }, permissions: { ana: 'admin' } });
+  const labelled = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [{ name: 'factory:sign-off' }], author: app }] }, reviews: [review('ana', 'APPROVED')], permissions: { ana: 'admin' } });
   labelled.run(SIGN_OFF, ['34'], { FACTORY_APP_SLUG: 'acme-factory', GH_REPO: 'o/r' });
   assert.match(statusPosted(labelled)[0], /state=failure/, 'an approval does not sign off a gate');
   const off = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [], author: app }] } });

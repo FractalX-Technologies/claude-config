@@ -60,3 +60,4 @@
   or agent was used.
 - 2026-12-19 — A commit chained after a partial test run: tests, then `git commit`, in separate steps, and the whole suite even for a docs-only change (the content test reads `tasks/` too). Broken again 2026-12-21 by a handoff: it quoted the owner's words and named their folders.
 - 2026-12-22 — A flaky installer test that was a real bug, three times put down to CI: under `pipefail`, `printf "$list" | grep -q` reads a match as none when grep leaves before the list is written. Use `grep -q … <<< "$list"`; and read what a flaky test printed as a bug report on the product before suspecting the runner.
+- 2026-12-22 — A script whose fake `gh` answered what the real token may not read: `gh pr view --json reviews` needs a right over the code, and the sign-off status failed on the first real pull request with a review. A change to what a workflow reads from GitHub is tried once with the App's own token before a ruleset depends on it.
