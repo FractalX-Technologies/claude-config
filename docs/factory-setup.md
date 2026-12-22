@@ -105,6 +105,10 @@ rm ~/Downloads/acme-factory.private-key.pem
 ```
 
 - `--repos` is the whole list of repositories that see it: when one joins, name them all again.
+- Where a secrets manager writes these secrets (an Infisical Secret Sync, for one), that list is the sync's: add the
+  repository in the sync's destination. A change made on GitHub lasts until the next sync, which puts its own list back.
+- The API key expires on the date chosen when it is made, and the console offers 30 days: choose a longer one, linked to
+  a service account, and put the renewal in a calendar. Past that date every stage fails.
 - On GitHub Free with a private repository: `-R acme/shop` in place of `--org acme --repos shop`.
 
 ## 4. The board (optional)
@@ -204,6 +208,8 @@ Each run is a paid Claude session, capped by `defaults.budgetUsd` in `factory.ym
 | The token step fails with an empty client id or key | The variable or the secret is not visible to this repository (step 3: `--repos`, or the Free plan) |
 | `workflow was not found`, or the run does not start | The config repository is not public, or the organisation's Actions policy does not allow it (step 1) |
 | The run is skipped: "cannot push to" | Whoever labelled or commented can't push to the repository: only they or the App start a run |
+| `Invalid API key` at the start of a stage, with no cost | The key expired or was deleted: make a new one and replace the secret (step 3), then `gh run rerun <run id> --failed` |
+| A stage that worked fails with an empty key or `No Claude credential` | A sync put its own list of repositories back: add this one to the sync's destination (step 3) |
 | `No Claude credential` | Neither `ANTHROPIC_API_KEY` nor `CLAUDE_CODE_OAUTH_TOKEN` reaches the repository |
 | The review of the factory's pull request never starts | `FACTORY_APP_SLUG` is missing or is not the App's slug |
 | A pull request waits for `factory/sign-off` for ever | Its caller is not on the default branch, or the pull request comes from a fork or is older than the caller: push to it, or change a label |
