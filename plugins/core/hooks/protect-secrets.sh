@@ -151,26 +151,26 @@ case "$tool" in
     infisical='(^|[|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*infisical[[:space:]]+(secrets-manager[[:space:]]+)?'
     while IFS= read -r statement; do
       case "$statement" in *infisical*) ;; *) continue ;; esac
-      if printf '%s' "$statement" | grep -Eq "${infisical}user[[:space:]]+get[[:space:]]+token([[:space:]]|\$)"; then
+      if grep -Eq "${infisical}user[[:space:]]+get[[:space:]]+token([[:space:]]|\$)" <<< "$statement"; then
         deny_command "infisical user get token"
       fi
-      if printf '%s' "$statement" | grep -Eq "${infisical}export([[:space:]]|\$)"; then
+      if grep -Eq "${infisical}export([[:space:]]|\$)" <<< "$statement"; then
         deny_command "infisical export"
       fi
       # Anywhere in the command it runs (`sh -c 'env | cut -d= -f1'` too): a multi-line value prints whole.
-      if printf '%s' "$statement" | grep -Eq "${infisical}run[[:space:]].*[[:space:]]--[[:space:]](.*[^A-Za-z0-9_.:/-])?(env|printenv)([[:space:]'\"|;)]|\$)"; then
+      if grep -Eq "${infisical}run[[:space:]].*[[:space:]]--[[:space:]](.*[^A-Za-z0-9_.:/-])?(env|printenv)([[:space:]'\"|;)]|\$)" <<< "$statement"; then
         deny_command "infisical run -- env"
       fi
       # `secrets` alone or `secrets get` lists values; set, delete and folders don't. jq is what narrows it to names.
-      if printf '%s' "$statement" | grep -Eq "${infisical}secrets([[:space:]]+get)?([[:space:]]+-|[[:space:]]+[A-Z]|[[:space:]]*\$|[[:space:]]*\\|)" \
-        && ! printf '%s' "$statement" | grep -Eq '\|[[:space:]]*jq([[:space:]]|$)'; then
+      if grep -Eq "${infisical}secrets([[:space:]]+get)?([[:space:]]+-|[[:space:]]+[A-Z]|[[:space:]]*\$|[[:space:]]*\\|)" <<< "$statement" \
+        && ! grep -Eq '\|[[:space:]]*jq([[:space:]]|$)' <<< "$statement"; then
         deny_command "infisical secrets"
       fi
     done < <(printf '%s\n' "$scan" | awk '{ gsub(/&&|\|\||;/, "\n"); print }')
     # Deny only verbs that dump a file's CONTENT or move it off the machine — `/bin/cat`, `\cat` and
     # `"cat"` included.
-    if printf '%s' "$scan" | grep -Eq '(^|[|;&[:space:](/\\"'"'"'])(cat|less|more|head|tail|bat|nl|tac|strings|xxd|od|hexdump|base64|openssl|jq|sed|awk|cut|sort|uniq|diff|python3?|node|perl|ruby|curl|wget|scp|rsync|nc|tar|zip|gzip)([[:space:]"'"'"']|$)' \
-    || printf '%s' "$scan" | grep -Eq 'git[[:space:]]+(add|commit|stash)'; then
+    if grep -Eq '(^|[|;&[:space:](/\\"'"'"'])(cat|less|more|head|tail|bat|nl|tac|strings|xxd|od|hexdump|base64|openssl|jq|sed|awk|cut|sort|uniq|diff|python3?|node|perl|ruby|curl|wget|scp|rsync|nc|tar|zip|gzip)([[:space:]"'"'"']|$)' <<< "$scan" \
+    || grep -Eq 'git[[:space:]]+(add|commit|stash)' <<< "$scan"; then
       # Split on whitespace, operators and quotes; keep `~`, `$HOME` and globs intact to expand them.
       tokens=$(printf '%s' "$scan" | tr "|&;<>()\`\"'" '          ' | tr -s '[:space:]' '\n')
       bases=("$cwd")

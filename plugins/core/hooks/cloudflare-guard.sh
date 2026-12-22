@@ -33,7 +33,7 @@ q="[\"'\`]"                            # a JavaScript string quote
 count() { printf '%s\n' "$code" | grep -Eo "$1" | wc -l | tr -d ' '; }
 
 # A tunnel's or WARP connector's token, and a Turnstile widget's secret (its details and rotate_secret).
-if printf '%s\n' "$code" | grep -Eq "/token($q|[?]|\$)|challenges/widgets/"; then
+if grep -Eq "/token($q|[?]|\$)|challenges/widgets/" <<< "$code"; then
   deny "execute's code reads a secret value (a tunnel or connector token, or a Turnstile widget's secret): a secret in the transcript is a leaked secret. Ask the user whether it is set, never for the value."
 fi
 
@@ -41,7 +41,7 @@ fi
 # computed key may be a write. A raw fetch goes out through the same outbound, with the user's token.
 all=$(count "(^|$w)method($w|\$)")
 reads=$(count "(^|$w)$q?method$q?[[:space:]]*:[[:space:]]*$q([Gg][Ee][Tt]|[Hh][Ee][Aa][Dd])$q")
-if [ "$all" != "$reads" ] || printf '%s\n' "$code" | grep -Eq "(^|$w)fetch[[:space:]]*[(]"; then
+if [ "$all" != "$reads" ] || grep -Eq "(^|$w)fetch[[:space:]]*[(]" <<< "$code"; then
   ask_or_deny "$mode" "execute's code makes a request that isn't a literal GET or HEAD (a write, a POST to GraphQL, a method the code computes, or a raw fetch). It needs the user's OK for this one call."
 fi
 exit 0

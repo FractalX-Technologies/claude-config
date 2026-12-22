@@ -13,8 +13,8 @@ payload=$(cat)
 f=$(printf '%s' "$payload" | jq -r '.tool_input.file_path // ""'); f="${f//\\//}"
 rel="${f#"$PWD/"}"
 
-printf '%s' "$rel" | grep -Eq '(^|/)src/(main|preload)/.+\.(ts|tsx|js|mjs|cjs|mts)$' || exit 0
-printf '%s' "$rel" | grep -Eq '(/tests?/|/__tests__/|/__mocks__/|/fixtures?/|\.(test|spec)\.[a-z]+$|\.d\.ts$)' && exit 0
+grep -Eq '(^|/)src/(main|preload)/.+\.(ts|tsx|js|mjs|cjs|mts)$' <<< "$rel" || exit 0
+grep -Eq '(/tests?/|/__tests__/|/__mocks__/|/fixtures?/|\.(test|spec)\.[a-z]+$|\.d\.ts$)' <<< "$rel" && exit 0
 
 added=$(printf '%s' "$payload" | jq -r '.tool_input.content // .tool_input.new_string // ([.tool_input.edits[]?.new_string] | join("\n")) // ""')
 # Comments may quote the forbidden flags (rules do); code may not.

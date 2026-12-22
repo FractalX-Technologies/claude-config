@@ -19,7 +19,7 @@ payload=$(cat)
 cmd=$(printf '%s' "$payload" | jq -r '.tool_input.command // ""')
 mode=$(printf '%s' "$payload" | jq -r '.permission_mode // ""')
 scan=$(command_text "$cmd")
-has() { printf '%s' "$scan" | grep -Eq -e "$1"; }
+has() { grep -Eq -e "$1" <<< "$scan"; }
 
 S='(^|[;&|({[:space:]"'"'"'`])'          # start of a command word
 

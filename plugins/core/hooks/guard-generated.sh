@@ -17,9 +17,9 @@ f=$(jq -r '.tool_input.file_path // ""'); f="${f//\\//}"
 rel="${f#"$PWD/"}"
 
 # Templates, fixtures, snapshots, docs and build output carry the marker without being generated here.
-printf '%s' "$rel" | grep -Eq '(/templates/|\.(mustache|hbs|tmpl|tpl|j2|erb)$|/testdata/|/golden/|/__snapshots__/|/fixtures?/|\.(md|txt|mdx)$|(^|/)\.claude/|^tasks/|/node_modules/|/build/|/dist/|/out/|/DerivedData/)' && exit 0
+grep -Eq '(/templates/|\.(mustache|hbs|tmpl|tpl|j2|erb)$|/testdata/|/golden/|/__snapshots__/|/fixtures?/|\.(md|txt|mdx)$|(^|/)\.claude/|^tasks/|/node_modules/|/build/|/dist/|/out/|/DerivedData/)' <<< "$rel" && exit 0
 
-head -10 "$f" | grep -Eq '^[[:space:]]*(//|#|--|;|/\*|\*)[[:space:]]*Code generated .* DO NOT EDIT\.?[[:space:]]*(\*/)?[[:space:]]*$' || exit 0
+grep -Eq '^[[:space:]]*(//|#|--|;|/\*|\*)[[:space:]]*Code generated .* DO NOT EDIT\.?[[:space:]]*(\*/)?[[:space:]]*$' <<< "$(head -10 "$f")" || exit 0
 
 # The header usually names the generator and the source: show it.
 header=$(head -12 "$f" | grep -m3 -iE 'Code generated|source|regenerate|run:' \

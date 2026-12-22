@@ -12,7 +12,7 @@ cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 f=$(jq -r '.tool_input.file_path // ""'); f="${f//\\//}"
 case "$f" in *.cs) ;; *) exit 0 ;; esac
 [ -f "$f" ] || exit 0
-printf '%s' "$f" | grep -Eq '(/artifacts/|/bin/|/obj/|\.g\.cs$|\.Designer\.cs$)' && exit 0
+grep -Eq '(/artifacts/|/bin/|/obj/|\.g\.cs$|\.Designer\.cs$)' <<< "$f" && exit 0
 
 # The solution folder: the nearest parent holding a .sln/.slnx, inside this project.
 root="$PWD"; dir=$(cd "$(dirname "$f")" && pwd); abs="$dir/${f##*/}"; sol=""

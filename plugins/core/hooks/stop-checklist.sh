@@ -22,7 +22,7 @@ qualifying=$(printf '%s\n' "$changed" \
   | grep -vE '(commonTest|androidUnitTest|iosTest|/src/test/|/androidTest/|Tests?/|/tests?/|__tests__|Tests?\.(kt|swift|cs)$|\.(test|spec)\.(ts|tsx|js)$|/testdata/|__snapshots__|/e2e/)' ) || true
 [ -z "$qualifying" ] && exit 0
 
-printf '%s\n' "$changed" | grep -q '^CHANGELOG\.md$' && exit 0
+grep -q '^CHANGELOG\.md$' <<< "$changed" && exit 0
 
 reason="Source changed but CHANGELOG.md has no new line:
 $(printf '%s\n' "$qualifying" | head -12)
