@@ -130,28 +130,12 @@ CLAUDE_CONFIG_DIR="$RUNNER_TEMP/.claude" claude -p "…"
 
 ## Factory in GitHub Actions
 
-`.github/workflows/factory.yml` is a reusable workflow that runs one stage on a hosted runner. A repository calls it
-from a workflow of its own, which decides the events that start each stage:
+**Setting it up in an organisation or a repository: [factory-setup.md](factory-setup.md)**, step by step. This section
+is how it works once it runs.
 
-```yaml
-on:
-  issues:
-    types: [labeled]
-permissions:
-  contents: read
-jobs:
-  issue:
-    if: github.event.label.name == 'factory'
-    uses: <owner>/claude-config/.github/workflows/factory.yml@main
-    with:
-      stage: issue
-      number: ${{ github.event.issue.number }}
-      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
-      kit-repository: <owner>/claude-config
-    secrets:
-      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
-```
+`.github/workflows/factory.yml` is a reusable workflow that runs one stage on a hosted runner. A repository calls it
+from a workflow of its own, which decides the events that start each stage: a copy of
+[`plugins/factory/callers/factory.yml`](../plugins/factory/callers/factory.yml).
 
 - **Identity**: a GitHub App of your own, installed on the repository, with these permissions and no other:
   Contents, Pull requests and Issues read and write; Commit statuses read and write (the sign-off status); Checks and
@@ -187,27 +171,10 @@ jobs:
   - **What keeps it from being merged**: a ruleset can't read a label, but it can require a status.
     `.github/workflows/factory-sign-off.yml` runs `plugins/factory/sign-off-status.sh` on a pull request's pushes and
     label changes: the status `factory/sign-off` fails while the pull request carries `factory:sign-off`, and passes
-    once a person who approved the gated changes takes the label off. Each repository adds the caller below, and its
-    ruleset on the default branch requires `factory/sign-off` (Settings → Rules → Require status checks to pass):
-
-    ```yaml
-    on:
-      pull_request:
-        types: [opened, synchronize, reopened, labeled, unlabeled]
-    permissions: {}
-    jobs:
-      sign-off:
-        uses: <owner>/claude-config/.github/workflows/factory-sign-off.yml@main
-        with:
-          number: ${{ github.event.pull_request.number }}
-          app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
-          kit-repository: <owner>/claude-config
-        secrets:
-          app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-    ```
-
-    Required, the status must be on every pull request, the ones the factory never touched too: that's why the
-    caller runs on every push.
+    once a person who approved the gated changes takes the label off. Each repository has a caller for it
+    ([`plugins/factory/callers/factory-sign-off.yml`](../plugins/factory/callers/factory-sign-off.yml)), and its
+    ruleset on the default branch requires the status. Required, the status must be on every pull request, the ones
+    the factory never touched too: that's why the caller runs on every push.
   - The board has no column for a waiting plan: its card shows `Blocked` until the approved run opens a pull request.
 - **Progress comment**: every run in a workflow keeps one comment of the app on the issue it works on (a pull
   request stage, on the issues the pull request closes, or on the pull request when it closes none): each stage's
@@ -228,24 +195,7 @@ jobs:
 - **Conflicts**: GitHub starts no workflow for a pull request that conflicts with its base, so a review of one
   gets no answer. The `update` stage merges the base into such a pull request and resolves the conflicts;
   `.github/workflows/factory-conflicts.yml` lists the app's pull requests that need it (output `numbers`). A caller
-  runs both after a push to the default branch:
-
-  ```yaml
-  conflicts:
-    if: github.event_name == 'push'
-    uses: <owner>/claude-config/.github/workflows/factory-conflicts.yml@main
-    with: { app-client-id: "${{ vars.FACTORY_APP_CLIENT_ID }}", kit-repository: <owner>/claude-config }
-    secrets: { app-private-key: "${{ secrets.FACTORY_APP_PRIVATE_KEY }}" }
-  update:
-    needs: conflicts
-    if: needs.conflicts.outputs.numbers != '[]'
-    strategy:
-      fail-fast: false
-      matrix: { number: "${{ fromJSON(needs.conflicts.outputs.numbers) }}" }
-    uses: <owner>/claude-config/.github/workflows/factory.yml@main
-    with: { stage: update, number: "${{ matrix.number }}", app-client-id: "…", kit-repository: <owner>/claude-config }
-    secrets: { app-private-key: "…", anthropic-api-key: "…" }
-  ```
+  runs both after a push to the default branch.
 
   `run.sh` starts the merge itself, since the model's sandbox may not write every file a merge touches, and posts
   the run's last message on the pull request with a mark of the commit it was tried on. A pull request still in

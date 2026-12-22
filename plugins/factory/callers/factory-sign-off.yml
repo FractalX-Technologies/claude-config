@@ -1,0 +1,28 @@
+# Sets the factory/sign-off status on every pull request: it fails while the pull request carries factory:sign-off
+# (a migration or a public contract changed with no plan signed off). Copy it to .github/workflows/factory-sign-off.yml,
+# replace acme/claude-config with the repository of your config, and only then require the status in the ruleset
+# (docs/factory-setup.md).
+name: Factory sign-off
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+# Two events close together: only the later one's reading of the label may stand.
+concurrency:
+  group: factory-sign-off-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sign-off:
+    # A pull request from a fork gets no secrets, so no status: a person with bypass merges it.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: acme/claude-config/.github/workflows/factory-sign-off.yml@main
+    with:
+      number: ${{ github.event.pull_request.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

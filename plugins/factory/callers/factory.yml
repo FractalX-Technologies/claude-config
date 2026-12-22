@@ -1,0 +1,155 @@
+# Starts the factory's stages: copy it to .github/workflows/factory.yml and replace acme/claude-config with the
+# repository of your config (docs/factory-setup.md). What a run may do is decided by the reusable workflow it calls,
+# not here: this file only says which events start which stage. FACTORY_BOARD is the number of the project board that
+# follows the issues; without that variable there is no board.
+name: Factory
+
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [labeled, closed]
+  pull_request:
+    types: [opened]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  # Someone who may label issues puts `factory` on one.
+  issue:
+    if: github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'factory'
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: issue
+      number: ${{ github.event.issue.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+      board: ${{ fromJSON(vars.FACTORY_BOARD || '0') }}
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # A factory issue that was closed as done (its pull request merged, as a rule) goes to Done on the board.
+  done:
+    if: >-
+      vars.FACTORY_BOARD && github.event_name == 'issues' && github.event.action == 'closed'
+      && github.event.issue.state_reason == 'completed'
+      && contains(github.event.issue.labels.*.name, 'factory')
+    uses: acme/claude-config/.github/workflows/factory-board.yml@main
+    with:
+      number: ${{ github.event.issue.number }}
+      status: Done
+      board: ${{ fromJSON(vars.FACTORY_BOARD || '0') }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
+  # The factory's own pull requests get one review, when they are opened.
+  review:
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.login == format('{0}[bot]', vars.FACTORY_APP_SLUG)
+      && github.event.pull_request.head.repo.full_name == github.repository
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: review
+      number: ${{ github.event.pull_request.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # A review that asks for something, on one of the factory's pull requests: the factory's own, or one from a
+  # person of the organisation. An approval asks for nothing.
+  respond:
+    if: >-
+      github.event_name == 'pull_request_review'
+      && github.event.pull_request.user.login == format('{0}[bot]', vars.FACTORY_APP_SLUG)
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.review.state != 'approved'
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: respond
+      number: ${{ github.event.pull_request.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+      board: ${{ fromJSON(vars.FACTORY_BOARD || '0') }}
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # After every answer to a review, QA tests the pull request against its issue: a pass moves the card to Ready for
+  # HR for a person; a failure is a review, which starts respond and then QA again.
+  qa:
+    needs: respond
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: qa
+      number: ${{ github.event.pull_request.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+      board: ${{ fromJSON(vars.FACTORY_BOARD || '0') }}
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Something reached main: the factory's pull requests that now conflict with it are found...
+  conflicts:
+    if: github.event_name == 'push'
+    uses: acme/claude-config/.github/workflows/factory-conflicts.yml@main
+    with:
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
+  # ...and each one is merged up to date by a run. GitHub starts no workflow for a pull request in conflict,
+  # so until then a review of it would get no answer.
+  update:
+    needs: conflicts
+    if: needs.conflicts.outputs.numbers != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(needs.conflicts.outputs.numbers) }}
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: update
+      number: ${{ matrix.number }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # A person writes a comment that starts with /factory, on an issue or a pull request: a question is answered,
+  # a request is carried out. The reusable workflow lets only someone who can push start it.
+  comment:
+    if: >-
+      github.event_name == 'issue_comment'
+      && startsWith(github.event.comment.body, '/factory')
+      && github.event.comment.user.type != 'Bot'
+    uses: acme/claude-config/.github/workflows/factory.yml@main
+    with:
+      stage: comment
+      number: ${{ github.event.issue.number }}
+      comment: ${{ github.event.comment.id }}
+      app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      kit-repository: acme/claude-config
+      board: ${{ fromJSON(vars.FACTORY_BOARD || '0') }}
+    secrets:
+      app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

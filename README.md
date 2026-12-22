@@ -135,6 +135,7 @@ Everyone else gets it at their next session start. Another developer of the comp
 ## More
 
 - [docs/factory.md](docs/factory.md): the factory profile and the reusable workflows that run it in GitHub Actions.
+- [docs/factory-setup.md](docs/factory-setup.md): setting the factory up in a GitHub organisation, from the App to the first issue.
 - [docs/monitor.md](docs/monitor.md): the daily error monitor (`flow-monitor`), run from an Orca automation.
 - [docs/mcp-servers.md](docs/mcp-servers.md): adding an MCP server, and how each registered one signs in and is guarded.
 - [docs/skills.md](docs/skills.md): every skill, by stack, with what it is for (generated: `node scripts/skill-index.mjs`).
