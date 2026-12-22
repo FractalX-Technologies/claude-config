@@ -16,8 +16,9 @@ it runs is in [factory.md](factory.md). `acme` stands for the organisation and `
 ## Before you start
 
 - You are an **owner** of the organisation: only an owner registers the App and accepts its permissions.
-- `gh` is signed in with the `admin:org` scope, for the organisation's variables and secrets:
-  `gh auth refresh -h github.com -s admin:org`.
+- `gh` is signed in with two more scopes, `gh auth refresh -h github.com -s admin:org,workflow`: `admin:org` for the
+  organisation's variables and secrets, and `workflow` to push a workflow file over HTTPS. Without the second, GitHub
+  refuses the push of step 5 ("without `workflow` scope"); a push over SSH doesn't need it.
 - **The plan matters for private repositories.** On GitHub Free they can't read organisation variables and secrets:
   set them on each repository (step 3). GitHub describes rulesets for organisations on Team and Enterprise: check that
   yours enforces them on a private repository before relying on step 6.
