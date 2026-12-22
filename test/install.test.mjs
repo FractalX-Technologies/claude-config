@@ -145,6 +145,20 @@ test('install keeps the user settings and own hooks, backs up what it replaces, 
   assert.doesNotMatch(again.stdout, /linked|backed up|updated|wrote/);
 });
 
+// `list | grep -q` under pipefail: grep leaves at the first match, and a list still being written dies of SIGPIPE, so
+// the match reads as none. A list longer than a pipe holds makes that certain; a short one did it now and then.
+test('a second run unlinks nothing, however long the list of skills', () => {
+  const kit = path.join(tmp('kit-'), 'claude-config');
+  cpSync(KIT, kit, { recursive: true, filter: (p) => !p.includes(`${path.sep}.git`) });
+  for (let i = 0; i < 300; i++) {
+    const skill = path.join(kit, 'plugins/local/skills', `zz-${i}-${'x'.repeat(220)}`);
+    mkdirSync(skill);
+    writeFileSync(path.join(skill, 'SKILL.md'), 'x\n');
+  }
+  const h = home();
+  assert.doesNotMatch(install(h, [], kit).stdout, /unlinked/);
+});
+
 test('install unlinks a skill removed upstream and leaves links it does not own', () => {
   const h = home();
   mkdirSync(path.join(h, '.claude/skills'), { recursive: true });

@@ -6,6 +6,8 @@
 # Safe to re-run: scripts/update.sh runs it after every pull, so skills added upstream get linked and removed ones
 # unlinked. Whatever of yours it replaces is moved to ~/.claude/backups/, never deleted.
 set -euo pipefail
+# Never `… | grep -q` here: grep leaves at the first match, the writer dies of SIGPIPE, and pipefail turns the match
+# into none. It unlinked skills that belong, now and then. Use `grep -q … <<< "$text"`.
 
 kit="$(cd "$(dirname "$0")" && pwd -P)"
 core="$kit/plugins/core"
@@ -163,7 +165,7 @@ choose_stacks() {
     *)
       stacks_named=$(printf '%s\n' "$stacks_arg" | tr ',' '\n' | awk 'NF && !seen[$0]++')
       for name in $stacks_named; do
-        [ "$name" = all ] || printf '%s\n' "$known" | grep -qxF -- "$name" || no_stack "$name"
+        [ "$name" = all ] || grep -qxF -- "$name" <<< "$known" || no_stack "$name"
       done
       stacks=$(printf '%s\n' "$stacks_named" | expand_stacks)
       ;;
@@ -228,12 +230,12 @@ instructions() {
 # The installer's own file: the marker, then nothing but imports. One the user added lines to is theirs.
 wrote_instructions() {
   [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -n 1 "$1")" = "$instructions_marker" ] \
-    && ! tail -n +2 "$1" | grep -qv -e '^@' -e '^$'
+    && ! grep -qv -e '^@' -e '^$' <<< "$(tail -n +2 "$1")"
 }
 
 # An import line ends at the first space: a path with one would load nothing, and say nothing.
 check_instructions() {
-  if instructions | grep '^@' | grep -q '[[:space:]]'; then
+  if grep -q '^@.*[[:space:]]' <<< "$(instructions)"; then
     printf 'install.sh: CLAUDE.md imports files by path, and a path with a space is not read:\n%s\nMove the clone to a path without spaces.\n' \
       "$(instructions | grep '^@' | grep '[[:space:]]')" >&2
     exit 1
@@ -377,7 +379,7 @@ register_lsp() {
   have=$("$claude_cli" plugin list --json 2>/dev/null </dev/null | jq -r '.[].id' 2>/dev/null || true)
   while IFS=$'\t' read -r name server get; do
     id="$name@claude-plugins-official"
-    if printf '%s\n' "$have" | grep -qxF -- "$id"; then continue
+    if grep -qxF -- "$id" <<< "$have"; then continue
     elif ! command -v "$server" >/dev/null 2>&1; then say "  skipped LSP plugin $name: $server is not installed ($get)"
     elif "$claude_cli" plugin install "$id" --scope user >/dev/null 2>&1 </dev/null; then say "  installed LSP plugin $name"
     else say "  could not install LSP plugin $name"
@@ -395,7 +397,7 @@ install() {
   # A skill removed upstream, or of a stack left out, is a link of the kit's that no longer belongs.
   local wanted; wanted=$(links | cut -f2)
   for l in "$claude"/skills/*; do
-    if points_into_kit "$l" && ! printf '%s\n' "$wanted" | grep -qxF -- "$l"; then
+    if points_into_kit "$l" && ! grep -qxF -- "$l" <<< "$wanted"; then
       rm "$l"; say "  unlinked skill $(basename "$l")"
     fi
   done
