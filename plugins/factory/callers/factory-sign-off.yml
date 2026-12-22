@@ -1,5 +1,6 @@
 # Sets the factory/sign-off status on every pull request: it fails while the pull request carries factory:sign-off
-# (a migration or a public contract changed with no plan signed off). Copy it to .github/workflows/factory-sign-off.yml,
+# (a migration or a public contract changed with no plan signed off), and the factory's own fail until a person approves
+# their last commit. Copy it to .github/workflows/factory-sign-off.yml,
 # replace acme/claude-config with the repository of your config, and only then require the status in the ruleset
 # (docs/factory-setup.md).
 name: Factory sign-off
@@ -7,6 +8,8 @@ name: Factory sign-off
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, dismissed]
 
 permissions: {}
 
@@ -24,5 +27,6 @@ jobs:
       number: ${{ github.event.pull_request.number }}
       app-client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
       kit-repository: acme/claude-config
+      require-approval: true
     secrets:
       app-private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

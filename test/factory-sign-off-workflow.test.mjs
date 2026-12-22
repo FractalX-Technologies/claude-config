@@ -24,4 +24,6 @@ test('the sign-off workflow sets the status with a token that may only read pull
   const run = job.steps.find((s) => s.run);
   assert.match(run.run, /plugins\/factory\/sign-off-status\.sh" "\$NUMBER"$/m);
   assert.ok(!/\$\{\{/.test(run.run), 'no expression is pasted into the script');
+  assert.equal(wf.on.workflow_call.inputs['require-approval'].default, false, 'a caller that says nothing keeps what it had');
+  assert.equal(run.env.FACTORY_APP_SLUG, "${{ inputs.require-approval && steps.app.outputs.app-slug || '' }}");
 });

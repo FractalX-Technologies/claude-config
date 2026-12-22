@@ -150,6 +150,8 @@ label change.
 Settings → Rules → Rulesets → New branch ruleset, on the default branch, active:
 
 - **Require a pull request before merging**, with 1 approval. The App can't approve its own, so a person always merges.
+  Where one person writes and merges most pull requests, nobody can approve theirs: ask for 0 here. The caller's
+  `require-approval: true` still holds the factory's own pull requests until a person approves their last commit.
 - **Require status checks to pass**: `factory/sign-off`, with the App as its source, so that nobody else's status of
   that name counts; and the repository's CI.
 - **Restrict deletions** and **Block force pushes**.
@@ -205,5 +207,6 @@ Each run is a paid Claude session, capped by `defaults.budgetUsd` in `factory.ym
 | `No Claude credential` | Neither `ANTHROPIC_API_KEY` nor `CLAUDE_CODE_OAUTH_TOKEN` reaches the repository |
 | The review of the factory's pull request never starts | `FACTORY_APP_SLUG` is missing or is not the App's slug |
 | A pull request waits for `factory/sign-off` for ever | Its caller is not on the default branch, or the pull request comes from a fork or is older than the caller: push to it, or change a label |
-| `factory/sign-off` fails | The pull request changes a migration or a contract with no approved plan: review those files, then take the label `factory:sign-off` off |
+| `factory/sign-off` fails: "Waits for a person's approval" | The factory's pull request has no approval of its last commit: approve it, again after each push |
+| `factory/sign-off` fails: "Waits for a sign-off" | The pull request changes a migration or a contract with no approved plan: review those files, then take the label `factory:sign-off` off |
 | The card does not move | The project lacks one of the Status options (step 4), or the App lacks the Projects permission |

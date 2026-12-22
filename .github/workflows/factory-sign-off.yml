@@ -23,6 +23,10 @@ on:
         description: The branch, tag or commit of the config to use
         type: string
         default: main
+      require-approval:
+        description: The factory's own pull requests also fail until a person who can push approves their last commit
+        type: boolean
+        default: false
     secrets:
       app-private-key:
         required: true
@@ -53,6 +57,7 @@ jobs:
           KIT_REPOSITORY: ${{ inputs.kit-repository }}
           KIT_REF: ${{ inputs.kit-ref }}
           NUMBER: ${{ inputs.number }}
+          FACTORY_APP_SLUG: ${{ inputs.require-approval && steps.app.outputs.app-slug || '' }}
         run: |
           git init -q "$RUNNER_TEMP/kit"
           git -C "$RUNNER_TEMP/kit" fetch -q --depth 1 "$GITHUB_SERVER_URL/$KIT_REPOSITORY" "$KIT_REF"

@@ -175,6 +175,8 @@ from a workflow of its own, which decides the events that start each stage: a co
     ([`plugins/factory/callers/factory-sign-off.yml`](../plugins/factory/callers/factory-sign-off.yml)), and its
     ruleset on the default branch requires the status. Required, the status must be on every pull request, the ones
     the factory never touched too: that's why the caller runs on every push.
+    With `require-approval: true` it also fails on the factory's own pull requests until a person who can push
+    approves their last commit: a lock on the factory alone, where the ruleset asks nobody for an approval.
   - The board has no column for a waiting plan: its card shows `Blocked` until the approved run opens a pull request.
 - **Progress comment**: every run in a workflow keeps one comment of the app on the issue it works on (a pull
   request stage, on the issues the pull request closes, or on the pull request when it closes none): each stage's

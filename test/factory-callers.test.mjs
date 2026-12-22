@@ -31,6 +31,9 @@ test('the callers start every stage, and set the sign-off status on each push an
   assert.deepEqual(stages.sort(), ['comment', 'issue', 'qa', 'respond', 'review', 'update']);
   const signOff = readYaml(path.join(CALLERS, 'factory-sign-off.yml'));
   assert.deepEqual(signOff.on.pull_request.types.sort(), ['labeled', 'opened', 'reopened', 'synchronize', 'unlabeled']);
+  // A review is what approves the factory's own pull request, and a dismissal takes it back.
+  assert.deepEqual(signOff.on.pull_request_review.types.sort(), ['dismissed', 'submitted']);
+  assert.equal(signOff.jobs['sign-off'].with['require-approval'], true);
   // Two events close together: only the later one's reading of the label may stand.
   assert.equal(signOff.concurrency['cancel-in-progress'], true);
 });

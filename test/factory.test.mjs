@@ -1261,6 +1261,35 @@ test('a pull request without the label gets a passing status, so a ruleset may r
   assert.match(post, /statuses\/def456 .*-f state=success/);
 });
 
+// With FACTORY_APP_SLUG set the factory's own pull requests also wait for a person: a ruleset can ask every pull request
+// for an approval or none, and a person alone in a repository can't approve their own.
+test('a pull request of the app waits for the approval of its last commit by a person who can push; others do not', () => {
+  const app = { login: 'app/acme-factory', is_bot: true };
+  const review = (login, state, oid = 'abc123') => ({ author: { login }, state, commit: { oid } });
+  const cases = [
+    ['no review', app, [], 'failure'],
+    ['approved', app, [review('ana', 'APPROVED')], 'success'],
+    ['approved, then a comment', app, [review('ana', 'APPROVED'), review('ana', 'COMMENTED')], 'success'],
+    ['approved, then changes asked', app, [review('ana', 'APPROVED'), review('ana', 'CHANGES_REQUESTED')], 'failure'],
+    ['approved before the last push', app, [review('ana', 'APPROVED', 'old999')], 'failure'],
+    ['approved by a reader', app, [review('mallory', 'APPROVED')], 'failure'],
+    ['the app on its own', app, [review('acme-factory', 'APPROVED')], 'failure'],
+    ['a person\'s pull request', { login: 'ana' }, [], 'success'],
+  ];
+  for (const [name, author, reviews, state] of cases) {
+    const l = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [], author, reviews }] }, permissions: { ana: 'admin', mallory: 'read' } });
+    const r = l.run(SIGN_OFF, ['34'], { FACTORY_APP_SLUG: 'acme-factory', GH_REPO: 'o/r' });
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    assert.match(statusPosted(l)[0], new RegExp(`-f state=${state} `), name);
+  }
+  const labelled = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [{ name: 'factory:sign-off' }], author: app, reviews: [review('ana', 'APPROVED')] }] }, permissions: { ana: 'admin' } });
+  labelled.run(SIGN_OFF, ['34'], { FACTORY_APP_SLUG: 'acme-factory', GH_REPO: 'o/r' });
+  assert.match(statusPosted(labelled)[0], /state=failure/, 'an approval does not sign off a gate');
+  const off = lab({ prs: { 34: [{ headRefOid: 'abc123', labels: [], author: app }] } });
+  off.run(SIGN_OFF, ['34']);
+  assert.match(statusPosted(off)[0], /state=success/, 'not asked for');
+});
+
 test('a pull request that cannot be read gets no status, and the run fails', () => {
   const l = lab();
   assert.notEqual(l.run(SIGN_OFF, ['33']).status, 0);
