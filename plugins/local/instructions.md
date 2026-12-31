@@ -34,6 +34,12 @@ config. It is loaded after this file.
   suite is CI's, or mine to ask for; never run it on this Mac otherwise. Data safety: shared rules' `e2e-data.md`.
 - A suite that takes this Mac's keyboard and screen (XCUITest on a Mac app): ask first, saying how long it will hold
   them.
+- **Close what you started, always.** A task isn't done while something it started still runs on this Mac: simulators,
+  emulators, containers with their volumes and test images, servers, watchers, workers. Close each one after its last
+  use, also when the run failed or was stopped; a worker's spec says so too. Before saying "done", check
+  (`xcrun simctl list devices booted`, `adb devices`, `docker ps`, `lsof -iTCP -sTCP:LISTEN`) and name what stays up
+  and why. Only what this session or its workers started, each by its name or id, never `prune`, `shutdown all` or
+  `killall`: mine and other sessions' stay up, and so does the device where I'm about to try the change.
 
 ## Orca workers
 
